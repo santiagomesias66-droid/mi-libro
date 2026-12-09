@@ -578,12 +578,15 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(255, 79, 139, 0.5);
   padding: 0;
+  transition: transform 0.2s;
 }
+.add-btn.open { transform: rotate(45deg); }
 .add-btn svg { width: 55%; height: 55%; }
 .add-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
+  position: fixed;
+  z-index: 60;
+  top: auto;
+  right: auto;
   background: rgba(24, 8, 18, 0.94);
   border: 1px solid rgba(255, 143, 183, 0.4);
   border-radius: 12px;
@@ -687,8 +690,10 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-.flip-zone.left { left: calc(50% - var(--bw) / 2 - 4.6%); }
-.flip-zone.right { right: calc(50% - var(--bw) / 2 - 4.6%); }
+/* Las zonas de volteo quedan FUERA del libro: si solaparan las hojas,
+   taparían los botones «+» de las esquinas (todo el libro queda debajo) */
+.flip-zone.left { left: calc(50% - var(--bw) / 2 - 9.6%); }
+.flip-zone.right { right: calc(50% - var(--bw) / 2 - 9.6%); }
 
 /* ===== Barra inferior ===== */
 .hud-bottom {
@@ -909,6 +914,11 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
 
 /* ===== Responsive ===== */
 @media (max-width: 640px) {
+  /* Libro un poco más angosto para dejar banda a los lados: ahí viven las
+     zonas de pasar página, FUERA del libro, sin tapar nunca los botones «+» */
+  :root {
+    --bw: min(86vw * var(--zoom, 1), 88vh * var(--zoom, 1), 115vh);
+  }
   .hud-names { font-size: 10px; }
   .tb-btn { width: 36px; height: 36px; }
   .page-ind { min-width: 64px; font-size: 11px; }
@@ -916,6 +926,8 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
   .sel-panel { bottom: 70px; gap: 8px; padding: 8px 12px; }
   input[type='range'] { width: 64px; }
   .flip-zone { width: 12%; }
+  .flip-zone.left { left: calc(50% - var(--bw) / 2 - 13%); }
+  .flip-zone.right { right: calc(50% - var(--bw) / 2 - 13%); }
   .stage { padding: 12vh 0 16vh; }
 }
 
