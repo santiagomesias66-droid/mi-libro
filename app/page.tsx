@@ -98,6 +98,18 @@ const Gear = (p: React.SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
+const ZoomOut = (p: React.SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
+    <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z" />
+  </svg>
+)
+
+const ZoomIn = (p: React.SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
+    <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm.5-7H9v2H7v1h2v2h1v-2h2V9h-2V7z" />
+  </svg>
+)
+
 const Trash = (p: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
     <path d="M6 19c0 1.1.9 2 2 2h8a2 2 0 002-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
@@ -931,6 +943,123 @@ export default function Home() {
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
 
+  /* ---- Tamaño del libro (zoom) ----
+     Los botones de lupa del pie agrandan o achican el libro (70%…200%),
+     y también funcionan las teclas «+» y «-». Tu tamaño preferido se
+     recuerda en este navegador, así no lo tocas cada vez. */
+  const [zoom, setZoom] = useState(1)
+  useEffect(() => {
+    const z = Number(localStorage.getItem('libro-zoom'))
+    if (Number.isFinite(z) && z >= 0.7 && z <= 2) setZoom(z)
+  }, [])
+  useEffect(() => {
+    document.documentElement.style.setProperty('--zoom', zoom.toFixed(2))
+    try {
+      localStorage.setItem('libro-zoom', zoom.toFixed(2))
+    } catch {
+      /* sin espacio o sin permiso: no pasa nada, el zoom solo no se recuerda */
+    }
+  }, [zoom])
+  const setZoomClamped = (v: number) => setZoom(Math.min(2, Math.max(0.7, Math.round(v * 10) / 10)))
+
+  /* ---- Palabra secreta para editar ----
+     Si el dueño del libro definió EDIT_PASSWORD, el modo edición pide una
+     palabra secreta. Se guarda en este navegador (libro-clave) para no
+     preguntar cada vez. Quien no la sepa puede VER el libro, pero no editar. */
+  const [editLocked, setEditLocked] = useState(false)
+  const [pwdAsk, setPwdAsk] = useState<{ intent: 'edit' | 'settings' | 'sheet'; error?: string } | null>(null)
+  const [pwdValue, setPwdValue] = useState('')
+
+  function savedClave(): string {
+    try {
+      return localStorage.getItem('libro-clave') ?? ''
+    } catch {
+      return ''
+    }
+  }
+
+  /* Todas las acciones que MODIFICAN el libro pasan por aquí: agregan la
+     palabra secreta a la petición y, si el servidor la rechaza, la vuelve
+     a preguntar. Ver el libro no necesita palabra. */
+  async function apiFetch(url: string, opts: RequestInit = {}): Promise<Response> {
+    const r = await fetch(url, {
+      ...opts,
+      headers: { ...(opts.headers ?? {}), 'x-edit-password': savedClave() },
+    })
+    if (r.status === 401) {
+      try {
+        localStorage.removeItem('libro-clave')
+      } catch {}
+      setEditMode(false)
+      setSelectedId(null)
+      setOpenAddFor(null)
+      setPwdAsk({ intent: 'edit', error: 'La palabra no es correcta (o cambió). Escríbela de nuevo.' })
+    }
+    return r
+  }
+
+  function runIntent(intent: 'edit' | 'settings' | 'sheet') {
+    if (intent === 'edit') {
+      setEditMode(v => !v)
+      setSelectedId(null)
+      setOpenAddFor(null)
+    } else if (intent === 'settings') {
+      openSettings()
+    } else {
+      addSheet()
+    }
+  }
+
+  /* Puerta con cerradura: si el libro no pide palabra, entra directo;
+     si la pide y ya está guardada en este navegador, la valida en silencio;
+     si no, muestra la ventana de la palabra secreta */
+  async function guardAndDo(intent: 'edit' | 'settings' | 'sheet') {
+    if (intent === 'edit' && editMode) {
+      setEditMode(false)
+      setSelectedId(null)
+      setOpenAddFor(null)
+      return
+    }
+    if (!editLocked) return runIntent(intent)
+    const saved = savedClave()
+    if (!saved) {
+      setPwdAsk({ intent })
+      return
+    }
+    try {
+      const r = await fetch('/api/checkpwd', { headers: { 'x-edit-password': saved } })
+      const d = await r.json()
+      if (d.ok) return runIntent(intent)
+    } catch {}
+    try {
+      localStorage.removeItem('libro-clave')
+    } catch {}
+    setPwdAsk({ intent })
+  }
+
+  async function submitPwd() {
+    if (!pwdAsk) return
+    const intent = pwdAsk.intent
+    const v = pwdValue
+    if (!v) return
+    try {
+      const r = await fetch('/api/checkpwd', { headers: { 'x-edit-password': v } })
+      const d = await r.json()
+      if (!d.ok) {
+        setPwdAsk({ intent, error: 'Esa no es la palabra secreta. Intenta otra vez.' })
+        return
+      }
+      try {
+        localStorage.setItem('libro-clave', v)
+      } catch {}
+      setPwdAsk(null)
+      setPwdValue('')
+      runIntent(intent)
+    } catch {
+      setPwdAsk({ intent, error: 'No hay conexión. Intenta de nuevo.' })
+    }
+  }
+
   // El ref es la fuente de verdad sincrónica: los eventos pointer (drag) pueden
   // llegar antes de que React haga flush del render, así que guardamos aquí
   // siempre primero y derivamos el estado.
@@ -974,6 +1103,7 @@ export default function Home() {
         setSettings(d.settings)
         entriesRef.current = d.entries
         setEntries(d.entries)
+        setEditLocked(Boolean(d.editLocked))
       })
       .catch(() => setError(true))
   }, [bootKey])
@@ -986,10 +1116,12 @@ export default function Home() {
       if (textEdit || stickerFor !== null || settingsOpen || lightbox) return
       if (ev.key === 'ArrowRight') flipTo(1)
       if (ev.key === 'ArrowLeft') flipTo(-1)
+      if (ev.key === '+' || ev.key === '=') setZoomClamped(zoom + 0.1)
+      if (ev.key === '-' || ev.key === '_') setZoomClamped(zoom - 0.1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flipTo, textEdit, stickerFor, settingsOpen, lightbox])
+  }, [flipTo, textEdit, stickerFor, settingsOpen, lightbox, zoom])
 
   /* ---- Cerrar menú «+» al hacer clic afuera ---- */
   useEffect(() => {
@@ -1009,7 +1141,7 @@ export default function Home() {
   async function saveEntry(id: number) {
     const e = entriesRef.current.find(x => x.id === id)
     if (!e) return
-    await fetch(`/api/entries/${id}`, {
+    await apiFetch(`/api/entries/${id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ content: e.content, x: e.x, y: e.y, width: e.width, rotation: e.rotation, size: e.size, color: e.color }),
@@ -1033,7 +1165,7 @@ export default function Home() {
       size: type === 'text' ? 4 : 2.8,
       color: type === 'text' ? 'ink' : 'default',
     }
-    const r = await fetch('/api/entries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const r = await apiFetch('/api/entries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     const e: PageEntry = await r.json()
     updateEntries(v => [...v, e])
     setSelectedId(e.id)
@@ -1044,7 +1176,7 @@ export default function Home() {
     const pageNum = stickerFor
     setStickerFor(null)
     if (pageNum === null) return
-    const r = await fetch('/api/entries', {
+    const r = await apiFetch('/api/entries', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ pageNum, type: 'sticker', content: id, x: 50, y: 50, width: 16, rotation: 0, size: 1, color: 'default' }),
@@ -1058,7 +1190,7 @@ export default function Home() {
     updateEntries(v => v.filter(e => e.id !== id))
     setSelectedId(null)
     setTextEdit(null)
-    await fetch(`/api/entries/${id}`, { method: 'DELETE' })
+    await apiFetch(`/api/entries/${id}`, { method: 'DELETE' })
   }
 
   function onPhotoPick(pageNum: number) {
@@ -1077,9 +1209,9 @@ export default function Home() {
       const blob = await resizeImage(file)
       const fd = new FormData()
       fd.append('file', new File([blob], 'foto.jpg', { type: 'image/jpeg' }))
-      const up = await fetch('/api/upload', { method: 'POST', body: fd })
+      const up = await apiFetch('/api/upload', { method: 'POST', body: fd })
       const { url } = await up.json()
-      const r = await fetch('/api/entries', {
+      const r = await apiFetch('/api/entries', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ pageNum, type: 'photo', content: url, x: 50, y: 45, width: 55, rotation: 0, size: 1, color: 'default' }),
@@ -1104,7 +1236,7 @@ export default function Home() {
     if (!textEdit) return
     const { id, content, size, color } = textEdit
     patchLocal(id, { content, size, color })
-    await fetch(`/api/entries/${id}`, {
+    await apiFetch(`/api/entries/${id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ content, size, color }),
@@ -1114,7 +1246,7 @@ export default function Home() {
 
   async function addSheet() {
     if (!settings) return
-    const r = await fetch('/api/sheets', {
+    const r = await apiFetch('/api/sheets', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'add' }),
@@ -1139,7 +1271,7 @@ export default function Home() {
 
   async function saveSettings() {
     if (!settingsDraft) return
-    const r = await fetch('/api/settings', {
+    const r = await apiFetch('/api/settings', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(settingsDraft),
@@ -1285,21 +1417,25 @@ export default function Home() {
             <ChevronRight />
           </button>
           <span className="tb-sep" />
+          <button className="tb-btn" onClick={() => setZoomClamped(zoom - 0.1)} title="Libro más pequeño">
+            <ZoomOut />
+          </button>
+          <span className="zoom-val">{Math.round(zoom * 100)}%</span>
+          <button className="tb-btn" onClick={() => setZoomClamped(zoom + 0.1)} title="Libro más grande">
+            <ZoomIn />
+          </button>
+          <span className="tb-sep" />
           <button
             className={`tb-btn ${editMode ? 'active' : ''}`}
-            onClick={() => {
-              setEditMode(v => !v)
-              setSelectedId(null)
-              setOpenAddFor(null)
-            }}
+            onClick={() => guardAndDo('edit')}
             title="Modo edición"
           >
             <Pencil />
           </button>
-          <button className="tb-btn" onClick={addSheet} title="Nueva hoja">
+          <button className="tb-btn" onClick={() => guardAndDo('sheet')} title="Nueva hoja">
             <Plus />
           </button>
-          <button className="tb-btn" onClick={openSettings} title="Ajustes">
+          <button className="tb-btn" onClick={() => guardAndDo('settings')} title="Ajustes">
             <Gear />
           </button>
         </footer>
@@ -1447,6 +1583,48 @@ export default function Home() {
               </button>
               <button className="btn-primary" onClick={saveSettings}>
                 Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pwdAsk && (
+        <div
+          className="modal-overlay"
+          onMouseDown={ev => {
+            if (ev.target === ev.currentTarget) {
+              setPwdAsk(null)
+              setPwdValue('')
+            }
+          }}
+        >
+          <div className="modal">
+            <h3 className="cursive">Palabra secreta</h3>
+            <p className="pwd-hint">Este libro solo lo editan quienes saben la palabra secreta. Todos los demás pueden verlo.</p>
+            <input
+              type="password"
+              value={pwdValue}
+              autoFocus
+              placeholder="Escribe la palabra secreta…"
+              onChange={ev => setPwdValue(ev.target.value)}
+              onKeyDown={ev => {
+                if (ev.key === 'Enter') submitPwd()
+              }}
+            />
+            {pwdAsk.error && <p className="pwd-error">{pwdAsk.error}</p>}
+            <div className="modal-actions">
+              <button
+                className="btn-ghost"
+                onClick={() => {
+                  setPwdAsk(null)
+                  setPwdValue('')
+                }}
+              >
+                Cancelar
+              </button>
+              <button className="btn-primary" onClick={submitPwd}>
+                Entrar
               </button>
             </div>
           </div>
