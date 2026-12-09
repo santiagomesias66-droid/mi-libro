@@ -404,6 +404,24 @@ export const prisma = {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   PALABRA SECRETA (opcional, para que solo ustedes editen el libro)
+
+   Si en Vercel defines la variable EDIT_PASSWORD (por ejemplo "corazon-luna"),
+   entonces TODO lo que modifica el libro (agregar/mover/borrar elementos,
+   subir fotos, cambiar ajustes, agregar hojas) exige la palabra secreta.
+   Quien solo tenga el enlace podrá VER el libro, pero no cambiar nada.
+
+   Si la variable no está definida, el libro queda abierto para editar
+   (como antes). La palabra viaja en el encabezado «x-edit-password».
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+function checkEdit(req: Request): boolean {
+  const pw = process.env.EDIT_PASSWORD
+  if (!pw) return true // sin palabra configurada: edición abierta
+  return req.headers.get('x-edit-password') === pw
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    LAS OPERACIONES (una sola puerta de entrada: /api/…)
    ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -413,11 +431,17 @@ function fail(msg: string, code = 400) {
   return NextResponse.json({ error: msg }, { status: code })
 }
 
-/* ---------- GET /api/state y GET /api/photos/<id> ---------- */
-export async function GET(_req: Request, ctx: Ctx) {
+/* ---------- GET /api/state · /api/checkpwd · /api/photos/<id> ---------- */
+export async function GET(req: Request, ctx: Ctx) {
   const { path: p } = await ctx.params
   const [head, id] = p ?? []
   try {
+    /* ¿El libro pide palabra secreta para editar? El navegador la usa para
+       saber si debe preguntar antes de entrar al modo edición */
+    if (head === 'checkpwd') {
+      return NextResponse.json({ ok: checkEdit(req) })
+    }
+
     /* Todo el libro: ajustes + elementos de todas las páginas */
     if (head === 'state' && !id) {
       const settings = await prisma.settings.upsert({
@@ -426,7 +450,7 @@ export async function GET(_req: Request, ctx: Ctx) {
         update: {},
       })
       const entries = await prisma.pageEntry.findMany({ orderBy: { id: 'asc' } })
-      return NextResponse.json({ settings, entries })
+      return NextResponse.json({ settings, entries, editLocked: Boolean(process.env.EDIT_PASSWORD) })
     }
 
     /* Una foto guardada en la base. Los ids son UUID generados por /api/upload */
@@ -452,6 +476,7 @@ export async function GET(_req: Request, ctx: Ctx) {
 
 /* ---------- POST /api/entries · /api/sheets · /api/upload ---------- */
 export async function POST(req: Request, ctx: Ctx) {
+  if (!checkEdit(req)) return fail('Se necesita la palabra secreta para editar', 401)
   const { path: p } = await ctx.params
   const [head] = p ?? []
   try {
@@ -536,6 +561,7 @@ export async function POST(req: Request, ctx: Ctx) {
 
 /* ---------- PATCH /api/entries/<id> · /api/settings ---------- */
 export async function PATCH(req: Request, ctx: Ctx) {
+  if (!checkEdit(req)) return fail('Se necesita la palabra secreta para editar', 401)
   const { path: p } = await ctx.params
   const [head, id] = p ?? []
   try {
@@ -593,7 +619,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
 }
 
 /* ---------- DELETE /api/entries/<id> ---------- */
-export async function DELETE(_req: Request, ctx: Ctx) {
+export async function DELETE(req: Request, ctx: Ctx) {
+  if (!checkEdit(req)) return fail('Se necesita la palabra secreta para editar', 401)
   const { path: p } = await ctx.params
   const [head, id] = p ?? []
   try {
