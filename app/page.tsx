@@ -589,7 +589,7 @@ interface BookProps {
   editMode: boolean
   selectedId: number | null
   openAddFor: number | null
-  setOpenAddFor: (v: number | null) => void
+  onOpenAdd: (pageNum: number, rect: DOMRect) => void
   onSelect: (id: number | null) => void
   onPatchLocal: (id: number, patch: Partial<PageEntry>) => void
   onSaveEntry: (id: number) => void
@@ -702,11 +702,12 @@ function EntryView({
 function PageFace(props: {
   pageNum: number
   side: 'front' | 'back'
+  interactive: boolean
   pageEntries: PageEntry[]
   editMode: boolean
   selectedId: number | null
   openAddFor: number | null
-  setOpenAddFor: (v: number | null) => void
+  onOpenAdd: (pageNum: number, rect: DOMRect) => void
   onSelect: (id: number | null) => void
   onPatchLocal: (id: number, patch: Partial<PageEntry>) => void
   onSaveEntry: (id: number) => void
@@ -715,9 +716,15 @@ function PageFace(props: {
   onOpenTextEditor: (id: number) => void
   onOpenPhoto: (url: string) => void
 }) {
-  const { pageNum, side, pageEntries, editMode } = props
+  const { pageNum, side, pageEntries, editMode, interactive } = props
   return (
-    <div className={`face ${side}`}>
+    <div
+      className={`face ${side}`}
+      /* Las caras que no miran al espectador (espalda de hojas apiladas)
+         no reciben clics: sin esto, Chrome deja "tocar" botones invisibles
+         proyectados sobre la página visible */
+      style={interactive ? undefined : { pointerEvents: 'none' }}
+    >
       {pageEntries.map(e => (
         <EntryView
           key={e.id}
@@ -742,28 +749,12 @@ function PageFace(props: {
       {editMode && (
         <div className="add-wrap" onClick={ev => ev.stopPropagation()}>
           <button
-            className="add-btn"
-            title="Agregar a esta página"
-            onClick={() => props.setOpenAddFor(props.openAddFor === pageNum ? null : pageNum)}
+            className={`add-btn ${props.openAddFor === pageNum ? 'open' : ''}`}
+            title="Agregar a esta página: texto, foto, sticker o fecha"
+            onClick={ev => props.onOpenAdd(pageNum, ev.currentTarget.getBoundingClientRect())}
           >
             <Plus />
           </button>
-          {props.openAddFor === pageNum && (
-            <div className="add-menu">
-              <button onClick={() => props.onAddEntry(pageNum, 'text')}>
-                <Pencil /> Texto
-              </button>
-              <button onClick={() => props.onPhotoPick(pageNum)}>
-                <ImageIcon /> Foto
-              </button>
-              <button onClick={() => props.onAddEntry(pageNum, 'sticker')}>
-                <Heart /> Sticker
-              </button>
-              <button onClick={() => props.onAddEntry(pageNum, 'date')}>
-                <Calendar /> Fecha
-              </button>
-            </div>
-          )}
         </div>
       )}
 
@@ -833,10 +824,10 @@ function Book(props: BookProps) {
         // Solo las hojas de contenido se doblan; la portada es rígida (tapa dura)
         const bending = flippingNow && !isCover && !reduced
         const frontFace = (
-          <PageFace side="front" pageNum={2 * (k - 1)} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1))} {...props} />
+          <PageFace side="front" pageNum={2 * (k - 1)} interactive={k >= f} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1))} {...props} />
         )
         const backFace = (
-          <PageFace side="back" pageNum={2 * (k - 1) + 1} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1) + 1)} {...props} />
+          <PageFace side="back" pageNum={2 * (k - 1) + 1} interactive={k < f} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1) + 1)} {...props} />
         )
         return (
           <div
@@ -935,13 +926,41 @@ export default function Home() {
   const [flipping, setFlipping] = useState<FlipState>(null)
   const [editMode, setEditMode] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [openAddFor, setOpenAddFor] = useState<number | null>(null)
+  const [openAddFor, setOpenAddFor] = useState<{ pageNum: number; x: number; y: number } | null>(null)
   const [textEdit, setTextEdit] = useState<{ id: number; content: string; size: number; color: string } | null>(null)
   const [stickerFor, setStickerFor] = useState<number | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsDraft, setSettingsDraft] = useState<{ title: string; name1: string; name2: string; startDate: string } | null>(null)
   const [lightbox, setLightbox] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /* Aviso flotante corto (p. ej. «hoja nueva agregada») */
+  function showToast(msg: string) {
+    setToast(msg)
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), 2600)
+  }
+
+  /* El menú «+» abre como ventana FIJA sobre el libro, nunca dentro del
+     contexto 3D ni debajo de las zonas de volteo: así los clics siempre
+     le llegan al menú (Chrome, Safari y celular) */
+  function openAddMenu(pageNum: number, rect: DOMRect) {
+    if (openAddFor && openAddFor.pageNum === pageNum) {
+      setOpenAddFor(null)
+      return
+    }
+    const mw = 148
+    const mh = 168
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    let x = rect.left + rect.width / 2 - mw / 2
+    x = Math.min(Math.max(8, x), vw - mw - 8)
+    let y = rect.bottom + 8
+    if (y + mh > vh - 76) y = Math.max(76, rect.top - mh - 8)
+    setOpenAddFor({ pageNum, x, y })
+  }
 
   /* ---- Tamaño del libro (zoom) ----
      Los botones de lupa del pie agrandan o achican el libro (70%…200%),
@@ -1126,7 +1145,9 @@ export default function Home() {
   /* ---- Cerrar menú «+» al hacer clic afuera ---- */
   useEffect(() => {
     if (openAddFor === null) return
-    function onDoc() {
+    function onDoc(ev: MouseEvent) {
+      const t = ev.target as Element | null
+      if (t && t.closest && t.closest('.add-btn, .add-menu')) return
       setOpenAddFor(null)
     }
     document.addEventListener('click', onDoc)
@@ -1253,9 +1274,10 @@ export default function Home() {
     })
     const s: Settings = await r.json()
     setSettings(s)
-    setEditMode(true)
     setSelectedId(null)
-    setF(s.totalSheets)
+    /* Nos quedamos en la página actual: antes saltaba al final y parecía
+       que «la página se cambia sola» */
+    showToast('Hoja nueva agregada al final del libro')
   }
 
   function openSettings() {
@@ -1357,7 +1379,7 @@ export default function Home() {
         <div className="day-pill">
           <Heart className="dp-heart" /> {days} días juntos
         </div>
-        {editMode && <div className="edit-banner">Modo edición: arrastra los elementos · toca «+» para añadir</div>}
+        {editMode && <div className="edit-banner">Modo edición: toca un elemento para inclinarlo (Giro), cambiar su ancho o borrarlo · el «+» de cada página agrega fotos y textos</div>}
       </header>
 
       <main className="stage">
@@ -1371,8 +1393,8 @@ export default function Home() {
               flipping={flipping}
               editMode={editMode}
               selectedId={selectedId}
-              openAddFor={openAddFor}
-              setOpenAddFor={setOpenAddFor}
+              openAddFor={openAddFor ? openAddFor.pageNum : null}
+              onOpenAdd={openAddMenu}
               onSelect={setSelectedId}
               onPatchLocal={patchLocal}
               onSaveEntry={saveEntry}
@@ -1432,7 +1454,7 @@ export default function Home() {
           >
             <Pencil />
           </button>
-          <button className="tb-btn" onClick={() => guardAndDo('sheet')} title="Nueva hoja">
+          <button className="tb-btn" onClick={() => guardAndDo('sheet')} title="Nueva hoja (se agrega al final)">
             <Plus />
           </button>
           <button className="tb-btn" onClick={() => guardAndDo('settings')} title="Ajustes">
@@ -1499,8 +1521,30 @@ export default function Home() {
         </div>
       )}
 
+      {openAddFor && (
+        <div
+          className="add-menu"
+          style={{ left: openAddFor.x, top: openAddFor.y }}
+          onClick={ev => ev.stopPropagation()}
+        >
+          <button onClick={() => addEntry(openAddFor.pageNum, 'text')}>
+            <Pencil /> Texto
+          </button>
+          <button onClick={() => onPhotoPick(openAddFor.pageNum)}>
+            <ImageIcon /> Foto
+          </button>
+          <button onClick={() => addEntry(openAddFor.pageNum, 'sticker')}>
+            <Heart /> Sticker
+          </button>
+          <button onClick={() => addEntry(openAddFor.pageNum, 'date')}>
+            <Calendar /> Fecha
+          </button>
+        </div>
+      )}
+
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPhotoFile} />
       {uploading && <div className="uploading-pill">Subiendo foto…</div>}
+      {toast && <div className="uploading-pill">{toast}</div>}
 
       {textEdit && (
         <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) setTextEdit(null) }}>
