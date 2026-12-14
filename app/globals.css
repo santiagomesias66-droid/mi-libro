@@ -111,7 +111,7 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   justify-content: center;
   pointer-events: none;
 }
-.hud-top { top: 16px; flex-direction: column; align-items: center; gap: 6px; }
+.hud-top { top: calc(16px + env(safe-area-inset-top, 0px)); flex-direction: column; align-items: center; gap: 6px; }
 .hud-title {
   font-size: clamp(26px, 4.6vw, 40px);
   margin: 0;
@@ -188,12 +188,16 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   transition: transform var(--flip-dur) cubic-bezier(0.42, 0.02, 0.32, 1);
 }
 .scene-closed { transform: translateX(calc(var(--bw) * -0.25)); }
-.book-float {
+/* El vaivén de flotación se aplica desde FUERA del mundo 3D (aquí).
+   Si se animara el transform de un elemento preserve-3d (como .book-float
+   antes), Safari/iPad aplasta el orden de profundidad y las letras de las
+   páginas escondidas se saltan encima de la página visible. */
+.scene-float {
   position: relative;
-  z-index: 2;
   width: 100%;
   height: 100%;
-  transform-style: preserve-3d;
+  display: grid;
+  place-items: center;
   animation: float 7s ease-in-out infinite;
 }
 @keyframes float {
@@ -219,7 +223,15 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   50% { opacity: 1; transform: translateX(-50%) scale(1.07); }
 }
 
-.book { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.book-float {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+.book { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
 
 /* ===== Hojas ===== */
 .sheet {
@@ -230,6 +242,7 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   height: 100%;
   transform-origin: left center;
   transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   transition: transform var(--flip-dur) cubic-bezier(0.42, 0.02, 0.32, 1);
   will-change: transform;
 }
@@ -632,6 +645,10 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   font-family: var(--font-body);
   font-weight: 500;
   overflow-wrap: break-word;
+  /* Respaldo para navegadores viejos (sin container queries): 1cqw equivale
+     exactamente a --bw/200 porque cada cara mide la mitad del libro */
+  font-size: calc(var(--efs, 4) * var(--bw, 700px) / 200);
+  font-size: calc(var(--efs, 4) * 1cqw);
 }
 .color-ink .entry-text { color: var(--ink); }
 .color-pink .entry-text { font-family: var(--font-cursive); color: #d81b60; font-weight: 600; }
@@ -655,6 +672,8 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   font-weight: 600;
   box-shadow: 0 3px 10px rgba(194, 43, 98, 0.15);
   white-space: nowrap;
+  font-size: calc(var(--efs, 2.8) * var(--bw, 700px) / 200);
+  font-size: calc(var(--efs, 2.8) * 1cqw);
 }
 .ed-heart { width: 0.9em; height: 0.9em; color: var(--pink); flex-shrink: 0; }
 .sticker-art { filter: drop-shadow(0 4px 8px rgba(60, 10, 30, 0.3)); }
@@ -697,7 +716,9 @@ button { font-family: var(--font-body); touch-action: manipulation; }
 
 /* ===== Barra inferior ===== */
 .hud-bottom {
-  bottom: 16px;
+  /* Respetar el borde inferior del iPhone/iPad cuando la web está
+     instalada como app (modo standalone) */
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   gap: 10px;
   align-items: center;
   pointer-events: auto;
