@@ -24,6 +24,7 @@ jobs:
       - name: Instalar dependencias y sincronizar Capacitor
         run: |
           npm install
+          npm install @capacitor/ios
           npx cap sync ios
 
       - name: Compilar la app con Xcode (sin firma)
