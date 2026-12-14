@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nuestra Historia</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 35%, #2b0f33 0%, #0b0416 65%);
+    color: #ffb3d9;
+    font-family: system-ui, sans-serif;
+    text-align: center;
+    padding: 24px;
+  }
+  svg { width: 120px; height: 120px; filter: drop-shadow(0 0 18px rgba(255,64,129,.55)); }
+  h1 { font-size: 22px; font-weight: 600; margin: 18px 0 8px; color: #ffd1e8; }
+  p { font-size: 15px; color: #c99bb5; max-width: 320px; line-height: 1.5; margin: 0; }
+  button {
+    margin-top: 22px; padding: 12px 28px; border: 1px solid #ff4081; border-radius: 999px;
+    background: transparent; color: #ff80ab; font-size: 15px;
+  }
+  button:active { background: rgba(255,64,129,.15); }
+</style>
+</head>
+<body>
+  <div>
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#ff4081" d="M16 28C9 21.5 3 16.4 3 10.6 3 6.4 6.2 3.5 10 3.5c2.4 0 4.6 1.2 6 3.1 1.4-1.9 3.6-3.1 6-3.1 3.8 0 7 2.9 7 7.1 0 5.8-6 10.9-13 17.4z"/>
+    </svg>
+    <h1 id="t-title">Nuestra Historia</h1>
+    <p id="t-msg">No hay conexión a internet. El libro vive en la nube: conéctate y vuelve a intentarlo.</p>
+    <button id="t-retry" onclick="location.reload()">Reintentar</button>
+  </div>
+  <script>
+    /* Textos de la pantalla sin conexión, en el idioma del dispositivo */
+    var PACK = {
+      es: ['Nuestra Historia', 'No hay conexión a internet. El libro vive en la nube: conéctate y vuelve a intentarlo.', 'Reintentar'],
+      en: ['Our Story', 'No internet connection. The book lives in the cloud: get online and try again.', 'Try again'],
+      pt: ['Nossa História', 'Sem conexão à internet. O livro vive na nuvem: conecte-se e tente novamente.', 'Tentar novamente'],
+      fr: ['Notre Histoire', 'Pas de connexion internet. Le livre vit dans le cloud : connecte-toi et réessaie.', 'Réessayer'],
+      it: ['La Nostra Storia', 'Nessuna connessione a internet. Il libro vive nel cloud: connettiti e riprova.', 'Riprova'],
+      de: ['Unsere Geschichte', 'Keine Internetverbindung. Das Buch lebt in der Cloud: verbinde dich und versuche es erneut.', 'Erneut versuchen']
+    }
+    var pref = (navigator.language || 'es').slice(0, 2).toLowerCase()
+    var p = PACK[pref] || PACK.es
+    document.getElementById('t-title').textContent = p[0]
+    document.getElementById('t-msg').textContent = p[1]
+    document.getElementById('t-retry').textContent = p[2]
+    document.documentElement.lang = pref in PACK ? pref : 'es'
+  </script>
+</body>
+</html>
