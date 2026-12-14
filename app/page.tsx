@@ -675,7 +675,10 @@ function EntryView({
         top: `${e.y}%`,
         width: `${e.width}%`,
         transform: `translate(-50%, -50%) rotate(${e.rotation}deg)`,
-        fontSize: e.type === 'text' || e.type === 'date' ? `${e.size}cqw` : undefined,
+        /* El tamaño de letra viaja como variable: el CSS la aplica con cqw
+           y, si el navegador es viejo (sin container queries), con un
+           respaldo en px calculado con --bw. Así las letras nunca se rompen. */
+        ['--efs' as string]: String(e.size),
       }}
       onPointerDown={down}
       onPointerMove={move}
@@ -1099,6 +1102,11 @@ export default function Home() {
       if (flipping) return
       if (dir === 1 && f > S) return
       if (dir === -1 && f === 0) return
+      /* Al pasar de página, el menú «+» y el panel del elemento seleccionado
+         se cierran: antes quedaban flotando sobre la página nueva y podían
+         confundir (agregaban o editaban en la página anterior) */
+      setOpenAddFor(null)
+      setSelectedId(null)
       setFlipping({ sheet: dir === 1 ? f : f - 1, dir })
       setF(v => v + dir)
       if (flipTimer.current) clearTimeout(flipTimer.current)
@@ -1383,6 +1391,11 @@ export default function Home() {
       </header>
 
       <main className="stage">
+        {/* Envoltura del vaivén: la animación vive FUERA del mundo 3D.
+          En el iPad (Safari) una animación de transform sobre la cadena
+          preserve-3d aplasta el orden de profundidad y las letras de las
+          páginas escondidas se "saltan" encima de la página visible. */}
+        <div className="scene-float">
         <div className={`scene ${f === 0 ? 'scene-closed' : ''}`}>
           <div className="book-glow" aria-hidden />
           <div className="book-float">
@@ -1406,6 +1419,7 @@ export default function Home() {
             />
           </div>
           <div className="book-shadow" aria-hidden />
+        </div>
         </div>
         {f > 0 && (
           <>
