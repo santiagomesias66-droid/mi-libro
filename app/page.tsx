@@ -9,6 +9,7 @@
 
    Mapa para editarlo (busca cada título con Ctrl+F):
 
+     0. IDIOMAS           — los textos de la app en 6 idiomas (es/en/pt/fr/it/de)
      1. TIPOS             — la forma de los datos (texto, foto, sticker, fecha)
      2. ICONOS            — los dibujos SVG de los botones
      3. STICKERS          — los stickers decorativos (agrega los tuyos aquí)
@@ -57,6 +58,513 @@ export interface Settings {
 
 /* Utilidad compartida: mantiene un número entre un mínimo y un máximo */
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   0. IDIOMAS — todos los textos de la app, en 6 idiomas.
+   Español siempre existe (es el original). El usuario elige con el botón
+   del globo (arriba a la derecha) y la elección se recuerda en el navegador.
+   Si el navegador ya viene en uno de estos idiomas, la app arranca en él.
+
+   PARA AGREGAR UN IDIOMA NUEVO: añade su código a Lang y a LANGS,
+   copia el bloque ES, tradúcelo y añádelo a TEXTOS. Si falta una llave,
+   el compilador avisa (TypeScript la exige en los 6 paquetes).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+type Lang = 'es' | 'en' | 'pt' | 'fr' | 'it' | 'de'
+
+const LANGS: [Lang, string][] = [
+  ['es', 'Español'],
+  ['en', 'English'],
+  ['pt', 'Português'],
+  ['fr', 'Français'],
+  ['it', 'Italiano'],
+  ['de', 'Deutsch'],
+]
+
+const LOCALES: Record<Lang, string> = {
+  es: 'es-CO',
+  en: 'en-US',
+  pt: 'pt-BR',
+  fr: 'fr-FR',
+  it: 'it-IT',
+  de: 'de-DE',
+}
+
+const ES = {
+  'lang-title': 'Idioma',
+  'open-hint': 'Toca el libro para abrirlo',
+  'days-pill': '{n} días juntos',
+  'months-badge': '{n} meses juntos',
+  'since': 'desde el {fecha}',
+  'belongs': 'Este libro pertenece a',
+  'prev-page': 'Página anterior',
+  'next-page': 'Página siguiente',
+  't-prev': 'Anterior',
+  't-next': 'Siguiente',
+  'zoom-out-t': 'Libro más pequeño',
+  'zoom-in-t': 'Libro más grande',
+  'edit-mode-t': 'Modo edición',
+  'new-sheet-t': 'Nueva hoja (se agrega al final)',
+  'settings-t': 'Ajustes',
+  'edit-text-t': 'Editar texto',
+  'delete-t': 'Eliminar',
+  'done-t': 'Listo',
+  'page-ind-cover': 'Portada',
+  'page-ind-back': 'Contraportada',
+  'page-ind-sheet': 'Hoja {n} de {m}',
+  'empty-hint': 'Página en blanco: toca «+» para agregar recuerdos',
+  'add-btn-t': 'Agregar a esta página: texto, foto, sticker o fecha',
+  'type-text': 'Texto',
+  'type-photo': 'Foto',
+  'type-sticker': 'Sticker',
+  'type-date': 'Fecha',
+  'label-width': 'Ancho',
+  'label-rotate': 'Giro',
+  'label-size': 'Tamaño',
+  'edit-banner': 'Modo edición: toca un elemento para inclinarlo (Giro), cambiar su ancho o borrarlo · el «+» de cada página agrega fotos y textos',
+  'uploading': 'Subiendo foto…',
+  'write-title': 'Escribe en la página',
+  'write-placeholder': 'Un momento, una promesa, un te quiero…',
+  'color-ink': 'Tinta',
+  'color-pink': 'Rosa',
+  'color-gold': 'Dorado',
+  'cancel': 'Cancelar',
+  'save': 'Guardar',
+  'enter': 'Entrar',
+  'sticker-title': 'Elige un sticker',
+  'settings-title': 'Ajustes del libro',
+  'f-title': 'Título',
+  'f-name1': 'Nombre 1',
+  'f-name2': 'Nombre 2',
+  'f-date': 'Fecha en que empezó todo',
+  'pwd-title': 'Palabra secreta',
+  'pwd-hint': 'Este libro solo lo editan quienes saben la palabra secreta. Todos los demás pueden verlo.',
+  'pwd-placeholder': 'Escribe la palabra secreta…',
+  'err-pwd-wrong': 'Esa no es la palabra secreta. Intenta otra vez.',
+  'err-pwd-changed': 'La palabra no es correcta (o cambió). Escríbela de nuevo.',
+  'err-connection': 'No hay conexión. Intenta de nuevo.',
+  'err-photo': 'No se pudo subir la foto, intenta de nuevo.',
+  'toast-sheet': 'Hoja nueva agregada al final del libro',
+  'boot-title': 'Ups… las estrellas se apagaron',
+  'boot-body': 'No pudimos cargar el libro. Revisa tu conexión e intenta de nuevo.',
+  'retry': 'Reintentar',
+  'boot-loading': 'Preparando las estrellas…',
+  'default-text': 'Escribe aquí tu recuerdo…',
+  'alt-memory': 'Recuerdo',
+  'st-heart-pink': 'Corazón rosa',
+  'st-heart-deep': 'Corazón vino',
+  'st-heart-black': 'Corazón negro',
+  'st-heart-gold': 'Corazón dorado',
+  'st-heart-white': 'Corazón blanco',
+  'st-heart-outline': 'Corazones',
+  'st-heart-duo': 'Dúo',
+  'st-star-gold': 'Estrella',
+  'st-sparkle-pink': 'Destello rosa',
+  'st-sparkle-gold': 'Destello dorado',
+}
+
+type Key = keyof typeof ES
+
+const EN: Record<Key, string> = {
+  'lang-title': 'Language',
+  'open-hint': 'Touch the book to open it',
+  'days-pill': '{n} days together',
+  'months-badge': '{n} months together',
+  'since': 'since {fecha}',
+  'belongs': 'This book belongs to',
+  'prev-page': 'Previous page',
+  'next-page': 'Next page',
+  't-prev': 'Previous',
+  't-next': 'Next',
+  'zoom-out-t': 'Make the book smaller',
+  'zoom-in-t': 'Make the book bigger',
+  'edit-mode-t': 'Edit mode',
+  'new-sheet-t': 'New sheet (added at the end)',
+  'settings-t': 'Settings',
+  'edit-text-t': 'Edit text',
+  'delete-t': 'Delete',
+  'done-t': 'Done',
+  'page-ind-cover': 'Cover',
+  'page-ind-back': 'Back cover',
+  'page-ind-sheet': 'Sheet {n} of {m}',
+  'empty-hint': 'Blank page: tap «+» to add memories',
+  'add-btn-t': 'Add to this page: text, photo, sticker or date',
+  'type-text': 'Text',
+  'type-photo': 'Photo',
+  'type-sticker': 'Sticker',
+  'type-date': 'Date',
+  'label-width': 'Width',
+  'label-rotate': 'Tilt',
+  'label-size': 'Size',
+  'edit-banner': 'Edit mode: tap an item to tilt it (Tilt), resize or delete it · the «+» on each page adds photos and texts',
+  'uploading': 'Uploading photo…',
+  'write-title': 'Write on the page',
+  'write-placeholder': 'A moment, a promise, an I love you…',
+  'color-ink': 'Ink',
+  'color-pink': 'Pink',
+  'color-gold': 'Gold',
+  'cancel': 'Cancel',
+  'save': 'Save',
+  'enter': 'Unlock',
+  'sticker-title': 'Choose a sticker',
+  'settings-title': 'Book settings',
+  'f-title': 'Title',
+  'f-name1': 'Name 1',
+  'f-name2': 'Name 2',
+  'f-date': 'The day it all began',
+  'pwd-title': 'Secret word',
+  'pwd-hint': 'Only people who know the secret word can edit this book. Everyone else can view it.',
+  'pwd-placeholder': 'Type the secret word…',
+  'err-pwd-wrong': 'That is not the secret word. Try again.',
+  'err-pwd-changed': 'The word is not correct (or it changed). Type it again.',
+  'err-connection': 'No connection. Try again.',
+  'err-photo': 'The photo could not be uploaded, try again.',
+  'toast-sheet': 'New sheet added at the end of the book',
+  'boot-title': 'Oops… the stars went out',
+  'boot-body': 'We could not load the book. Check your connection and try again.',
+  'retry': 'Try again',
+  'boot-loading': 'Preparing the stars…',
+  'default-text': 'Write your memory here…',
+  'alt-memory': 'Memory',
+  'st-heart-pink': 'Pink heart',
+  'st-heart-deep': 'Burgundy heart',
+  'st-heart-black': 'Black heart',
+  'st-heart-gold': 'Golden heart',
+  'st-heart-white': 'White heart',
+  'st-heart-outline': 'Hearts',
+  'st-heart-duo': 'Duo',
+  'st-star-gold': 'Star',
+  'st-sparkle-pink': 'Pink sparkle',
+  'st-sparkle-gold': 'Golden sparkle',
+}
+
+const PT: Record<Key, string> = {
+  'lang-title': 'Idioma',
+  'open-hint': 'Toque o livro para abri-lo',
+  'days-pill': '{n} dias juntos',
+  'months-badge': '{n} meses juntos',
+  'since': 'desde {fecha}',
+  'belongs': 'Este livro pertence a',
+  'prev-page': 'Página anterior',
+  'next-page': 'Próxima página',
+  't-prev': 'Anterior',
+  't-next': 'Próxima',
+  'zoom-out-t': 'Livro menor',
+  'zoom-in-t': 'Livro maior',
+  'edit-mode-t': 'Modo edição',
+  'new-sheet-t': 'Nova folha (adicionada ao final)',
+  'settings-t': 'Ajustes',
+  'edit-text-t': 'Editar texto',
+  'delete-t': 'Excluir',
+  'done-t': 'Pronto',
+  'page-ind-cover': 'Capa',
+  'page-ind-back': 'Contracapa',
+  'page-ind-sheet': 'Folha {n} de {m}',
+  'empty-hint': 'Página em branco: toque em «+» para adicionar memórias',
+  'add-btn-t': 'Adicionar a esta página: texto, foto, sticker ou data',
+  'type-text': 'Texto',
+  'type-photo': 'Foto',
+  'type-sticker': 'Sticker',
+  'type-date': 'Data',
+  'label-width': 'Largura',
+  'label-rotate': 'Inclinação',
+  'label-size': 'Tamanho',
+  'edit-banner': 'Modo edição: toque em um item para incliná-lo (Inclinação), mudar sua largura ou excluí-lo · o «+» de cada página adiciona fotos e textos',
+  'uploading': 'Enviando foto…',
+  'write-title': 'Escreva na página',
+  'write-placeholder': 'Um momento, uma promessa, um eu te amo…',
+  'color-ink': 'Tinta',
+  'color-pink': 'Rosa',
+  'color-gold': 'Dourado',
+  'cancel': 'Cancelar',
+  'save': 'Salvar',
+  'enter': 'Entrar',
+  'sticker-title': 'Escolha um sticker',
+  'settings-title': 'Ajustes do livro',
+  'f-title': 'Título',
+  'f-name1': 'Nome 1',
+  'f-name2': 'Nome 2',
+  'f-date': 'Data em que tudo começou',
+  'pwd-title': 'Palavra secreta',
+  'pwd-hint': 'Este livro só é editado por quem sabe a palavra secreta. Todos os outros podem vê-lo.',
+  'pwd-placeholder': 'Digite a palavra secreta…',
+  'err-pwd-wrong': 'Essa não é a palavra secreta. Tente novamente.',
+  'err-pwd-changed': 'A palavra não é correta (ou mudou). Digite-a novamente.',
+  'err-connection': 'Sem conexão. Tente novamente.',
+  'err-photo': 'Não foi possível enviar a foto, tente novamente.',
+  'toast-sheet': 'Nova folha adicionada ao final do livro',
+  'boot-title': 'Ops… as estrelas se apagaram',
+  'boot-body': 'Não foi possível carregar o livro. Verifique sua conexão e tente novamente.',
+  'retry': 'Tentar novamente',
+  'boot-loading': 'Preparando as estrelas…',
+  'default-text': 'Escreva aqui sua memória…',
+  'alt-memory': 'Memória',
+  'st-heart-pink': 'Coração rosa',
+  'st-heart-deep': 'Coração vinho',
+  'st-heart-black': 'Coração preto',
+  'st-heart-gold': 'Coração dourado',
+  'st-heart-white': 'Coração branco',
+  'st-heart-outline': 'Corações',
+  'st-heart-duo': 'Dupla',
+  'st-star-gold': 'Estrela',
+  'st-sparkle-pink': 'Brilho rosa',
+  'st-sparkle-gold': 'Brilho dourado',
+}
+
+const FR: Record<Key, string> = {
+  'lang-title': 'Langue',
+  'open-hint': 'Touche le livre pour l’ouvrir',
+  'days-pill': '{n} jours ensemble',
+  'months-badge': '{n} mois ensemble',
+  'since': 'depuis le {fecha}',
+  'belongs': 'Ce livre appartient à',
+  'prev-page': 'Page précédente',
+  'next-page': 'Page suivante',
+  't-prev': 'Précédent',
+  't-next': 'Suivant',
+  'zoom-out-t': 'Réduire le livre',
+  'zoom-in-t': 'Agrandir le livre',
+  'edit-mode-t': 'Mode édition',
+  'new-sheet-t': 'Nouvelle feuille (ajoutée à la fin)',
+  'settings-t': 'Réglages',
+  'edit-text-t': 'Modifier le texte',
+  'delete-t': 'Supprimer',
+  'done-t': 'Terminé',
+  'page-ind-cover': 'Couverture',
+  'page-ind-back': 'Quatrième de couverture',
+  'page-ind-sheet': 'Feuille {n} sur {m}',
+  'empty-hint': 'Page vide : touche « + » pour ajouter des souvenirs',
+  'add-btn-t': 'Ajouter à cette page : texte, photo, sticker ou date',
+  'type-text': 'Texte',
+  'type-photo': 'Photo',
+  'type-sticker': 'Sticker',
+  'type-date': 'Date',
+  'label-width': 'Largeur',
+  'label-rotate': 'Inclinaison',
+  'label-size': 'Taille',
+  'edit-banner': 'Mode édition : touche un élément pour l’incliner (Inclinaison), changer sa largeur ou le supprimer · le « + » de chaque page ajoute des photos et des textes',
+  'uploading': 'Envoi de la photo…',
+  'write-title': 'Écris sur la page',
+  'write-placeholder': 'Un moment, une promesse, un je t’aime…',
+  'color-ink': 'Encre',
+  'color-pink': 'Rose',
+  'color-gold': 'Doré',
+  'cancel': 'Annuler',
+  'save': 'Enregistrer',
+  'enter': 'Déverrouiller',
+  'sticker-title': 'Choisis un sticker',
+  'settings-title': 'Réglages du livre',
+  'f-title': 'Titre',
+  'f-name1': 'Prénom 1',
+  'f-name2': 'Prénom 2',
+  'f-date': 'Le jour où tout a commencé',
+  'pwd-title': 'Mot secret',
+  'pwd-hint': 'Ce livre ne peut être modifié que par ceux qui connaissent le mot secret. Tous les autres peuvent le voir.',
+  'pwd-placeholder': 'Écris le mot secret…',
+  'err-pwd-wrong': 'Ce n’est pas le mot secret. Réessaie.',
+  'err-pwd-changed': 'Le mot n’est pas correct (ou il a changé). Écris-le à nouveau.',
+  'err-connection': 'Pas de connexion. Réessaie.',
+  'err-photo': 'Impossible d’envoyer la photo, réessaie.',
+  'toast-sheet': 'Nouvelle feuille ajoutée à la fin du livre',
+  'boot-title': 'Oups… les étoiles se sont éteintes',
+  'boot-body': 'Impossible de charger le livre. Vérifie ta connexion et réessaie.',
+  'retry': 'Réessayer',
+  'boot-loading': 'Préparation des étoiles…',
+  'default-text': 'Écris ton souvenir ici…',
+  'alt-memory': 'Souvenir',
+  'st-heart-pink': 'Cœur rose',
+  'st-heart-deep': 'Cœur bordeaux',
+  'st-heart-black': 'Cœur noir',
+  'st-heart-gold': 'Cœur doré',
+  'st-heart-white': 'Cœur blanc',
+  'st-heart-outline': 'Cœurs',
+  'st-heart-duo': 'Duo',
+  'st-star-gold': 'Étoile',
+  'st-sparkle-pink': 'Éclat rose',
+  'st-sparkle-gold': 'Éclat doré',
+}
+
+const IT: Record<Key, string> = {
+  'lang-title': 'Lingua',
+  'open-hint': 'Tocca il libro per aprirlo',
+  'days-pill': '{n} giorni insieme',
+  'months-badge': '{n} mesi insieme',
+  'since': 'dal {fecha}',
+  'belongs': 'Questo libro appartiene a',
+  'prev-page': 'Pagina precedente',
+  'next-page': 'Pagina successiva',
+  't-prev': 'Precedente',
+  't-next': 'Successiva',
+  'zoom-out-t': 'Ridurre il libro',
+  'zoom-in-t': 'Ingrandire il libro',
+  'edit-mode-t': 'Modalità modifica',
+  'new-sheet-t': 'Nuovo foglio (aggiunto alla fine)',
+  'settings-t': 'Impostazioni',
+  'edit-text-t': 'Modifica testo',
+  'delete-t': 'Elimina',
+  'done-t': 'Fatto',
+  'page-ind-cover': 'Copertina',
+  'page-ind-back': 'Quarta di copertina',
+  'page-ind-sheet': 'Foglio {n} di {m}',
+  'empty-hint': 'Pagina vuota: tocca «+» per aggiungere ricordi',
+  'add-btn-t': 'Aggiungi a questa pagina: testo, foto, sticker o data',
+  'type-text': 'Testo',
+  'type-photo': 'Foto',
+  'type-sticker': 'Sticker',
+  'type-date': 'Data',
+  'label-width': 'Larghezza',
+  'label-rotate': 'Inclinazione',
+  'label-size': 'Dimensione',
+  'edit-banner': 'Modalità modifica: tocca un elemento per inclinarlo (Inclinazione), cambiarne la larghezza o eliminarlo · il «+» di ogni pagina aggiunge foto e testi',
+  'uploading': 'Caricamento foto…',
+  'write-title': 'Scrivi sulla pagina',
+  'write-placeholder': 'Un momento, una promessa, un ti voglio bene…',
+  'color-ink': 'Inchiostro',
+  'color-pink': 'Rosa',
+  'color-gold': 'Oro',
+  'cancel': 'Annulla',
+  'save': 'Salva',
+  'enter': 'Sblocca',
+  'sticker-title': 'Scegli uno sticker',
+  'settings-title': 'Impostazioni del libro',
+  'f-title': 'Titolo',
+  'f-name1': 'Nome 1',
+  'f-name2': 'Nome 2',
+  'f-date': 'Il giorno in cui è iniziato tutto',
+  'pwd-title': 'Parola segreta',
+  'pwd-hint': 'Questo libro può essere modificato solo da chi conosce la parola segreta. Tutti gli altri possono vederlo.',
+  'pwd-placeholder': 'Scrivi la parola segreta…',
+  'err-pwd-wrong': 'Non è la parola segreta. Riprova.',
+  'err-pwd-changed': 'La parola non è corretta (o è cambiata). Riscrivila.',
+  'err-connection': 'Nessuna connessione. Riprova.',
+  'err-photo': 'Impossibile caricare la foto, riprova.',
+  'toast-sheet': 'Nuovo foglio aggiunto alla fine del libro',
+  'boot-title': 'Ops… le stelle si sono spente',
+  'boot-body': 'Non abbiamo potuto caricare il libro. Controlla la connessione e riprova.',
+  'retry': 'Riprova',
+  'boot-loading': 'Preparando le stelle…',
+  'default-text': 'Scrivi qui il tuo ricordo…',
+  'alt-memory': 'Ricordo',
+  'st-heart-pink': 'Cuore rosa',
+  'st-heart-deep': 'Cuore bordeaux',
+  'st-heart-black': 'Cuore nero',
+  'st-heart-gold': 'Cuore dorato',
+  'st-heart-white': 'Cuore bianco',
+  'st-heart-outline': 'Cuori',
+  'st-heart-duo': 'Duo',
+  'st-star-gold': 'Stella',
+  'st-sparkle-pink': 'Scintilla rosa',
+  'st-sparkle-gold': 'Scintilla dorata',
+}
+
+const DE: Record<Key, string> = {
+  'lang-title': 'Sprache',
+  'open-hint': 'Berühre das Buch, um es zu öffnen',
+  'days-pill': '{n} Tage zusammen',
+  'months-badge': '{n} Monate zusammen',
+  'since': 'seit dem {fecha}',
+  'belongs': 'Dieses Buch gehört',
+  'prev-page': 'Vorherige Seite',
+  'next-page': 'Nächste Seite',
+  't-prev': 'Zurück',
+  't-next': 'Weiter',
+  'zoom-out-t': 'Buch kleiner machen',
+  'zoom-in-t': 'Buch größer machen',
+  'edit-mode-t': 'Bearbeitungsmodus',
+  'new-sheet-t': 'Neues Blatt (wird am Ende hinzugefügt)',
+  'settings-t': 'Einstellungen',
+  'edit-text-t': 'Text bearbeiten',
+  'delete-t': 'Löschen',
+  'done-t': 'Fertig',
+  'page-ind-cover': 'Titelseite',
+  'page-ind-back': 'Rückseite',
+  'page-ind-sheet': 'Blatt {n} von {m}',
+  'empty-hint': 'Leere Seite: tippe auf «+», um Erinnerungen hinzuzufügen',
+  'add-btn-t': 'Zu dieser Seite hinzufügen: Text, Foto, Sticker oder Datum',
+  'type-text': 'Text',
+  'type-photo': 'Foto',
+  'type-sticker': 'Sticker',
+  'type-date': 'Datum',
+  'label-width': 'Breite',
+  'label-rotate': 'Neigung',
+  'label-size': 'Größe',
+  'edit-banner': 'Bearbeitungsmodus: tippe auf ein Element, um es zu neigen (Neigung), die Breite zu ändern oder es zu löschen · das «+» auf jeder Seite fügt Fotos und Texte hinzu',
+  'uploading': 'Foto wird hochgeladen…',
+  'write-title': 'Schreibe auf die Seite',
+  'write-placeholder': 'Ein Moment, ein Versprechen, ein Ich-liebe-dich…',
+  'color-ink': 'Tinte',
+  'color-pink': 'Rosa',
+  'color-gold': 'Gold',
+  'cancel': 'Abbrechen',
+  'save': 'Speichern',
+  'enter': 'Entsperren',
+  'sticker-title': 'Wähle einen Sticker',
+  'settings-title': 'Bucheinstellungen',
+  'f-title': 'Titel',
+  'f-name1': 'Name 1',
+  'f-name2': 'Name 2',
+  'f-date': 'Der Tag, an dem alles begann',
+  'pwd-title': 'Geheimwort',
+  'pwd-hint': 'Dieses Buch können nur Personen bearbeiten, die das Geheimwort kennen. Alle anderen können es ansehen.',
+  'pwd-placeholder': 'Geheimwort eingeben…',
+  'err-pwd-wrong': 'Das ist nicht das Geheimwort. Versuche es erneut.',
+  'err-pwd-changed': 'Das Wort ist nicht korrekt (oder es hat sich geändert). Schreibe es erneut.',
+  'err-connection': 'Keine Verbindung. Versuche es erneut.',
+  'err-photo': 'Das Foto konnte nicht hochgeladen werden, versuche es erneut.',
+  'toast-sheet': 'Neues Blatt am Ende des Buchs hinzugefügt',
+  'boot-title': 'Ups… die Sterne sind ausgegangen',
+  'boot-body': 'Das Buch konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.',
+  'retry': 'Erneut versuchen',
+  'boot-loading': 'Sterne werden vorbereitet…',
+  'default-text': 'Schreibe hier deine Erinnerung…',
+  'alt-memory': 'Erinnerung',
+  'st-heart-pink': 'Rosa Herz',
+  'st-heart-deep': 'Bordeauxrotes Herz',
+  'st-heart-black': 'Schwarzes Herz',
+  'st-heart-gold': 'Goldenes Herz',
+  'st-heart-white': 'Weißes Herz',
+  'st-heart-outline': 'Herzen',
+  'st-heart-duo': 'Duett',
+  'st-star-gold': 'Stern',
+  'st-sparkle-pink': 'Rosa Funkeln',
+  'st-sparkle-gold': 'Goldenes Funkeln',
+}
+
+const TEXTOS: Record<Lang, Record<Key, string>> = { es: ES, en: EN, pt: PT, fr: FR, it: IT, de: DE }
+
+/* El idioma activo vive fuera de React (los componentes lo leen al renderizar);
+   el cambio avisa a la app con un «tick» para que todo se vuelva a dibujar. */
+let LANG: Lang = 'es'
+const langListeners = new Set<() => void>()
+
+function t(key: Key, vars?: Record<string, string | number>): string {
+  let s: string = (TEXTOS[LANG] ?? ES)[key] ?? ES[key]
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v))
+  }
+  return s
+}
+
+function detectLang(): Lang {
+  try {
+    const saved = localStorage.getItem('libro-idioma') as Lang | null
+    if (saved && TEXTOS[saved]) return saved
+  } catch {
+    /* sin localStorage: seguimos con la detección del navegador */
+  }
+  if (typeof navigator !== 'undefined') {
+    const pref = (navigator.language || 'es').slice(0, 2).toLowerCase() as Lang
+    if (TEXTOS[pref]) return pref
+  }
+  return 'es'
+}
+
+/* Fechas en el idioma activo: «14 de marzo de 2025» / «March 14, 2025»… */
+function fmtDate(iso: string) {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`)
+  if (isNaN(d.getTime())) return iso
+  return d.toLocaleDateString(LOCALES[LANG], { day: 'numeric', month: 'long', year: 'numeric' })
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    2. ICONOS (SVG de los botones)
@@ -134,6 +642,14 @@ const Calendar = (p: React.SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
+const Globe = (p: React.SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18" />
+    <path d="M12 3c2.7 2.6 4.1 5.6 4.1 9S14.7 18.4 12 21c-2.7-2.6-4.1-5.6-4.1-9S9.3 5.6 12 3z" />
+  </svg>
+)
+
 /* ═══════════════════════════════════════════════════════════════════════════
    3. STICKERS — los dibujos que puedes pegar en las páginas.
    Para agregar uno nuevo: crea una función svg() aquí y añade una línea
@@ -187,17 +703,17 @@ function sparkle(fill: string) {
   )
 }
 
-const STICKERS: Record<string, { label: string; node: React.ReactNode }> = {
-  'heart-pink': { label: 'Corazón rosa', node: heart('#ff4f8b') },
-  'heart-deep': { label: 'Corazón vino', node: heart('#c22b62') },
-  'heart-black': { label: 'Corazón negro', node: heart('#1c0a12') },
-  'heart-gold': { label: 'Corazón dorado', node: heart('#ffd166') },
-  'heart-white': { label: 'Corazón blanco', node: heart('#fff5f8') },
-  'heart-outline': { label: 'Corazones', node: outlineHeart() },
-  'heart-duo': { label: 'Dúo', node: duo() },
-  'star-gold': { label: 'Estrella', node: star('#ffd166') },
-  'sparkle-pink': { label: 'Destello rosa', node: sparkle('#ff87b0') },
-  'sparkle-gold': { label: 'Destello dorado', node: sparkle('#ffd166') },
+const STICKERS: Record<string, { label: Key; node: React.ReactNode }> = {
+  'heart-pink': { label: 'st-heart-pink', node: heart('#ff4f8b') },
+  'heart-deep': { label: 'st-heart-deep', node: heart('#c22b62') },
+  'heart-black': { label: 'st-heart-black', node: heart('#1c0a12') },
+  'heart-gold': { label: 'st-heart-gold', node: heart('#ffd166') },
+  'heart-white': { label: 'st-heart-white', node: heart('#fff5f8') },
+  'heart-outline': { label: 'st-heart-outline', node: outlineHeart() },
+  'heart-duo': { label: 'st-heart-duo', node: duo() },
+  'star-gold': { label: 'st-star-gold', node: star('#ffd166') },
+  'sparkle-pink': { label: 'st-sparkle-pink', node: sparkle('#ff87b0') },
+  'sparkle-gold': { label: 'st-sparkle-gold', node: sparkle('#ffd166') },
 }
 
 function StickerArt({ id }: { id: string }) {
@@ -209,7 +725,7 @@ function StickerGrid({ onPick }: { onPick: (id: string) => void }) {
   return (
     <div className="sticker-grid">
       {Object.entries(STICKERS).map(([id, s]) => (
-        <button key={id} type="button" title={s.label} onClick={() => onPick(id)}>
+        <button key={id} type="button" title={t(s.label)} onClick={() => onPick(id)}>
           {s.node}
         </button>
       ))}
@@ -457,7 +973,19 @@ function FlipStrips({
   const hostRef = useRef<HTMLDivElement>(null)
   const strips = useRef<(HTMLDivElement | null)[]>([])
   const shades = useRef<(HTMLDivElement | null)[]>([])
+  /* Ventanas frontal/trasera de cada franja: Safari no cumple el
+     backface-visibility de estos recortes, así que la cara que no mira al
+     espectador se apaga a mano (ver «Anti-espejo en Safari/iPad» en el CSS) */
+  const frWins = useRef<(HTMLDivElement | null)[]>([])
+  const bkWins = useRef<(HTMLDivElement | null)[]>([])
   const [w, setW] = useState(0)
+
+  function setSideVis(i: number, frontVisible: boolean) {
+    const fr = frWins.current[i]
+    const bk = bkWins.current[i]
+    if (fr) fr.style.visibility = frontVisible ? 'visible' : 'hidden'
+    if (bk) bk.style.visibility = frontVisible ? 'hidden' : 'visible'
+  }
 
   // Medir el ancho real de la hoja antes del primer paint
   useLayoutEffect(() => {
@@ -465,6 +993,11 @@ function FlipStrips({
     if (!el) return
     const r = el.getBoundingClientRect()
     setW(Math.max(60, r.width))
+    // Estado inicial ANTES del primer paint: si la hoja arranca desde la
+    // izquierda (dir=-1, ya girada 180°) la ventana frontal debe empezar
+    // apagada, o Safari pintaría su contenido en espejo un instante
+    for (let i = 0; i < N; i++) setSideVis(i, dir === 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -496,6 +1029,8 @@ function FlipStrips({
         // Ángulo MUNDIAL deseado de la franja (el borde libre se adelanta;
         // al llegar al plano se «apoya», clamp entre 0 y -180)
         const worldTh = clamp(A - dir * bend * u, -180, 0)
+        // Al cruzar los 90° la franja muestra su otra cara: se cambia a mano
+        setSideVis(i, worldTh > -90)
         // La franja vive DENTRO del contenedor (que ya rota A): su ángulo local
         // es la diferencia. La cadena se encadena con ángulos locales.
         const th = worldTh - A
@@ -534,12 +1069,22 @@ function FlipStrips({
           }}
           className="strip"
         >
-          <div className="strip-win fr">
+          <div
+            className="strip-win fr"
+            ref={el => {
+              frWins.current[i] = el
+            }}
+          >
             <div className="strip-content" style={{ left: `${(-i * sw).toFixed(2)}px` }}>
               {front}
             </div>
           </div>
-          <div className="strip-win bk">
+          <div
+            className="strip-win bk"
+            ref={el => {
+              bkWins.current[i] = el
+            }}
+          >
             <div className="strip-content" style={{ left: `${(-(N - 1 - i) * sw).toFixed(2)}px` }}>
               {back}
             </div>
@@ -598,12 +1143,6 @@ interface BookProps {
   onOpenTextEditor: (id: number) => void
   onOpenPhoto: (url: string) => void
   onCoverClick: () => void
-}
-
-function fmtDate(iso: string) {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00`)
-  if (isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 /* ---------- Un elemento dentro de la página (texto/foto/sticker/fecha) ---------- */
@@ -688,7 +1227,7 @@ function EntryView({
       {e.type === 'photo' && (
         <div className="entry-photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={e.content} alt="Recuerdo" draggable={false} />
+          <img src={e.content} alt={t('alt-memory')} draggable={false} />
         </div>
       )}
       {e.type === 'sticker' && <StickerArt id={e.content} />}
@@ -745,7 +1284,7 @@ function PageFace(props: {
       {editMode && pageEntries.length === 0 && (
         <div className="empty-hint">
           <Heart className="eh-icon" />
-          <span>Página en blanco: toca «+» para agregar recuerdos</span>
+          <span>{t('empty-hint')}</span>
         </div>
       )}
 
@@ -753,7 +1292,7 @@ function PageFace(props: {
         <div className="add-wrap" onClick={ev => ev.stopPropagation()}>
           <button
             className={`add-btn ${props.openAddFor === pageNum ? 'open' : ''}`}
-            title="Agregar a esta página: texto, foto, sticker o fecha"
+            title={t('add-btn-t')}
             onClick={ev => props.onOpenAdd(pageNum, ev.currentTarget.getBoundingClientRect())}
           >
             <Plus />
@@ -836,8 +1375,8 @@ function Book(props: BookProps) {
           <div
             key={k}
             className={`sheet ${isCover ? 'sheet-cover' : ''} ${
-              flippingNow ? (bending ? 'bending' : 'flipping') : ''
-            } ${castSrc === k ? 'cast-src' : ''} ${castDst === k ? 'cast-dst' : ''}`}
+              flippingNow ? (bending ? 'bending' : `flipping ${flipping!.dir === 1 ? 'fwd' : 'bwd'}`) : ''
+            } ${k < f ? 'sheet-flipped' : ''} ${castSrc === k ? 'cast-src' : ''} ${castDst === k ? 'cast-dst' : ''}`}
             style={{
               // Mientras dobla, el transform lo maneja el rAF; partimos de la pose inicial
               transform: bending && flipping ? `rotateY(${flipping.dir === 1 ? 0 : -180}deg) translateZ(0px)` : sheetTransform(k),
@@ -855,14 +1394,14 @@ function Book(props: BookProps) {
                     <div className="cover-names">
                       {settings.name1} <span className="amp">&</span> {settings.name2}
                     </div>
-                    <div className="cover-badge">{months} meses juntos</div>
-                    <div className="cover-since">desde el {fmtDate(startISO)}</div>
+                    <div className="cover-badge">{t('months-badge', { n: months })}</div>
+                    <div className="cover-since">{t('since', { fecha: fmtDate(startISO) })}</div>
                   </div>
                   <div className="fold-shade" aria-hidden />
                 </div>
                 <div className="face back cover-back">
                   <div className="inside-cover">
-                    <span className="ic-label">Este libro pertenece a</span>
+                    <span className="ic-label">{t('belongs')}</span>
                     <span className="ic-names cursive">
                       {settings.name1} & {settings.name2}
                     </span>
@@ -938,6 +1477,37 @@ export default function Home() {
   const [uploading, setUploading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /* ---- Idioma ----
+     Arranca en el idioma guardado en este navegador (o en el del propio
+     navegador) y se puede cambiar con el botón del globo. El «tick» fuerza
+     a redibujar todo: los componentes leen t() al renderizar. */
+  const [lang, setLang] = useState<Lang>('es')
+  const [langOpen, setLangOpen] = useState(false)
+  const [, setLangTick] = useState(0)
+  useEffect(() => {
+    const fn = () => setLangTick(x => x + 1)
+    langListeners.add(fn)
+    return () => {
+      langListeners.delete(fn)
+    }
+  }, [])
+  useEffect(() => {
+    const l = detectLang()
+    LANG = l
+    setLang(l)
+    document.documentElement.lang = l
+  }, [])
+  function pickLang(l: Lang) {
+    LANG = l
+    setLang(l)
+    try {
+      localStorage.setItem('libro-idioma', l)
+    } catch {
+      /* sin espacio o sin permiso: el idioma solo no se recuerda */
+    }
+    document.documentElement.lang = l
+  }
 
   /* Aviso flotante corto (p. ej. «hoja nueva agregada») */
   function showToast(msg: string) {
@@ -1015,7 +1585,7 @@ export default function Home() {
       setEditMode(false)
       setSelectedId(null)
       setOpenAddFor(null)
-      setPwdAsk({ intent: 'edit', error: 'La palabra no es correcta (o cambió). Escríbela de nuevo.' })
+      setPwdAsk({ intent: 'edit', error: t('err-pwd-changed') })
     }
     return r
   }
@@ -1068,7 +1638,7 @@ export default function Home() {
       const r = await fetch('/api/checkpwd', { headers: { 'x-edit-password': v } })
       const d = await r.json()
       if (!d.ok) {
-        setPwdAsk({ intent, error: 'Esa no es la palabra secreta. Intenta otra vez.' })
+        setPwdAsk({ intent, error: t('err-pwd-wrong') })
         return
       }
       try {
@@ -1078,7 +1648,7 @@ export default function Home() {
       setPwdValue('')
       runIntent(intent)
     } catch {
-      setPwdAsk({ intent, error: 'No hay conexión. Intenta de nuevo.' })
+      setPwdAsk({ intent, error: t('err-connection') })
     }
   }
 
@@ -1119,6 +1689,13 @@ export default function Home() {
     return () => {
       if (flipTimer.current) clearTimeout(flipTimer.current)
     }
+  }, [])
+
+  /* Sincroniza la duración CSS del volteo con la de JS (si abres la app con
+     ?flipms=2500, la transición, las sombras y el cambio de caras duran
+     exactamente lo mismo que la animación de las franjas) */
+  useEffect(() => {
+    document.documentElement.style.setProperty('--flip-dur', `${flipDuration()}ms`)
   }, [])
 
   /* ---- Carga inicial ---- */
@@ -1162,6 +1739,18 @@ export default function Home() {
     return () => document.removeEventListener('click', onDoc)
   }, [openAddFor])
 
+  /* ---- Cerrar el selector de idioma al hacer clic afuera ---- */
+  useEffect(() => {
+    if (!langOpen) return
+    function onDoc(ev: MouseEvent) {
+      const el = ev.target as Element | null
+      if (el && el.closest && el.closest('.lang-btn, .lang-menu')) return
+      setLangOpen(false)
+    }
+    document.addEventListener('click', onDoc)
+    return () => document.removeEventListener('click', onDoc)
+  }, [langOpen])
+
   /* ---- CRUD de elementos ---- */
   function patchLocal(id: number, patch: Partial<PageEntry>) {
     updateEntries(v => v.map(e => (e.id === id ? { ...e, ...patch } : e)))
@@ -1186,7 +1775,7 @@ export default function Home() {
     const body = {
       pageNum,
       type,
-      content: type === 'text' ? 'Escribe aquí tu recuerdo…' : type === 'date' ? todayISO() : '',
+      content: type === 'text' ? t('default-text') : type === 'date' ? todayISO() : '',
       x: 50,
       y: 50,
       width: type === 'text' ? 64 : type === 'photo' ? 55 : 44,
@@ -1249,7 +1838,7 @@ export default function Home() {
       updateEntries(v => [...v, e])
       setSelectedId(e.id)
     } catch {
-      alert('No se pudo subir la foto, intenta de nuevo.')
+      alert(t('err-photo'))
     } finally {
       setUploading(false)
     }
@@ -1285,7 +1874,7 @@ export default function Home() {
     setSelectedId(null)
     /* Nos quedamos en la página actual: antes saltaba al final y parecía
        que «la página se cambia sola» */
-    showToast('Hoja nueva agregada al final del libro')
+    showToast(t('toast-sheet'))
   }
 
   function openSettings() {
@@ -1331,10 +1920,10 @@ export default function Home() {
           <div className="boot-heart">
             <Heart />
           </div>
-          <p className="cursive">Ups… las estrellas se apagaron</p>
-          <p className="err">No pudimos cargar el libro. Revisa tu conexión e intenta de nuevo.</p>
+          <p className="cursive">{t('boot-title')}</p>
+          <p className="err">{t('boot-body')}</p>
           <button className="btn-primary" onClick={() => setBootKey(k => k + 1)}>
-            Reintentar
+            {t('retry')}
           </button>
         </div>
       </div>
@@ -1348,7 +1937,7 @@ export default function Home() {
           <div className="boot-heart">
             <Heart />
           </div>
-          <p className="cursive">Preparando las estrellas…</p>
+          <p className="cursive">{t('boot-loading')}</p>
         </div>
       </div>
     )
@@ -1360,6 +1949,30 @@ export default function Home() {
   return (
     <div className="app-root">
       <SpaceBackground />
+
+      {/* Botón del idioma (globo): visible siempre, también con el libro cerrado */}
+      <div className="lang-wrap">
+        <button className="lang-btn" onClick={() => setLangOpen(v => !v)} title={t('lang-title')} aria-label={t('lang-title')}>
+          <Globe />
+        </button>
+        {langOpen && (
+          <div className="lang-menu" role="menu">
+            {LANGS.map(([code, name]) => (
+              <button
+                key={code}
+                className={lang === code ? 'on' : ''}
+                onClick={() => {
+                  pickLang(code)
+                  setLangOpen(false)
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <div className="hearts-layer" aria-hidden>
         {hearts.map((h, i) => (
           <div
@@ -1385,9 +1998,9 @@ export default function Home() {
           {settings.name1} &nbsp;&amp;&nbsp; {settings.name2}
         </div>
         <div className="day-pill">
-          <Heart className="dp-heart" /> {days} días juntos
+          <Heart className="dp-heart" /> {t('days-pill', { n: days })}
         </div>
-        {editMode && <div className="edit-banner">Modo edición: toca un elemento para inclinarlo (Giro), cambiar su ancho o borrarlo · el «+» de cada página agrega fotos y textos</div>}
+        {editMode && <div className="edit-banner">{t('edit-banner')}</div>}
       </header>
 
       <main className="stage">
@@ -1426,14 +2039,14 @@ export default function Home() {
             <button
               className={`flip-zone left ${f === 0 || flipping ? 'off' : ''}`}
               onClick={() => flipTo(-1)}
-              aria-label="Página anterior"
+              aria-label={t('prev-page')}
             >
               <ChevronLeft />
             </button>
             <button
               className={`flip-zone right ${f > S || flipping ? 'off' : ''}`}
               onClick={() => flipTo(1)}
-              aria-label="Página siguiente"
+              aria-label={t('next-page')}
             >
               <ChevronRight />
             </button>
@@ -1441,37 +2054,37 @@ export default function Home() {
         )}
       </main>
 
-      {f === 0 && !flipping && <div className="open-hint cursive">Toca el libro para abrirlo</div>}
+      {f === 0 && !flipping && <div className="open-hint cursive">{t('open-hint')}</div>}
 
       {f > 0 && (
         <footer className="hud hud-bottom">
-          <button className="tb-btn" disabled={f === 0 || !!flipping} onClick={() => flipTo(-1)} title="Anterior">
+          <button className="tb-btn" disabled={f === 0 || !!flipping} onClick={() => flipTo(-1)} title={t('t-prev')}>
             <ChevronLeft />
           </button>
-          <span className="page-ind">{f === 0 ? 'Portada' : f === S + 1 ? 'Contraportada' : `Hoja ${f} de ${S + 1}`}</span>
-          <button className="tb-btn" disabled={f > S || !!flipping} onClick={() => flipTo(1)} title="Siguiente">
+          <span className="page-ind">{f === 0 ? t('page-ind-cover') : f === S + 1 ? t('page-ind-back') : t('page-ind-sheet', { n: f, m: S + 1 })}</span>
+          <button className="tb-btn" disabled={f > S || !!flipping} onClick={() => flipTo(1)} title={t('t-next')}>
             <ChevronRight />
           </button>
           <span className="tb-sep" />
-          <button className="tb-btn" onClick={() => setZoomClamped(zoom - 0.1)} title="Libro más pequeño">
+          <button className="tb-btn" onClick={() => setZoomClamped(zoom - 0.1)} title={t('zoom-out-t')}>
             <ZoomOut />
           </button>
           <span className="zoom-val">{Math.round(zoom * 100)}%</span>
-          <button className="tb-btn" onClick={() => setZoomClamped(zoom + 0.1)} title="Libro más grande">
+          <button className="tb-btn" onClick={() => setZoomClamped(zoom + 0.1)} title={t('zoom-in-t')}>
             <ZoomIn />
           </button>
           <span className="tb-sep" />
           <button
             className={`tb-btn ${editMode ? 'active' : ''}`}
             onClick={() => guardAndDo('edit')}
-            title="Modo edición"
+            title={t('edit-mode-t')}
           >
             <Pencil />
           </button>
-          <button className="tb-btn" onClick={() => guardAndDo('sheet')} title="Nueva hoja (se agrega al final)">
+          <button className="tb-btn" onClick={() => guardAndDo('sheet')} title={t('new-sheet-t')}>
             <Plus />
           </button>
-          <button className="tb-btn" onClick={() => guardAndDo('settings')} title="Ajustes">
+          <button className="tb-btn" onClick={() => guardAndDo('settings')} title={t('settings-t')}>
             <Gear />
           </button>
         </footer>
@@ -1480,15 +2093,15 @@ export default function Home() {
       {selected && editMode && (
         <div className="sel-panel">
           <span className="sel-label">
-            {selected.type === 'text' ? 'Texto' : selected.type === 'photo' ? 'Foto' : selected.type === 'sticker' ? 'Sticker' : 'Fecha'}
+            {selected.type === 'text' ? t('type-text') : selected.type === 'photo' ? t('type-photo') : selected.type === 'sticker' ? t('type-sticker') : t('type-date')}
           </span>
           {selected.type === 'text' && (
-            <button className="tb-btn small" onClick={() => openTextEditor(selected.id)} title="Editar texto">
+            <button className="tb-btn small" onClick={() => openTextEditor(selected.id)} title={t('edit-text-t')}>
               <Pencil />
             </button>
           )}
           <label className="sel-slider">
-            Ancho
+            {t('label-width')}
             <input
               type="range"
               min={8}
@@ -1500,7 +2113,7 @@ export default function Home() {
             />
           </label>
           <label className="sel-slider">
-            Giro
+            {t('label-rotate')}
             <input
               type="range"
               min={-45}
@@ -1513,7 +2126,7 @@ export default function Home() {
           </label>
           {(selected.type === 'text' || selected.type === 'date') && (
             <label className="sel-slider">
-              Tamaño
+              {t('label-size')}
               <input
                 type="range"
                 min={2}
@@ -1526,10 +2139,10 @@ export default function Home() {
               />
             </label>
           )}
-          <button className="tb-btn danger" onClick={() => deleteEntry(selected.id)} title="Eliminar">
+          <button className="tb-btn danger" onClick={() => deleteEntry(selected.id)} title={t('delete-t')}>
             <Trash />
           </button>
-          <button className="tb-btn" onClick={() => setSelectedId(null)} title="Listo">
+          <button className="tb-btn" onClick={() => setSelectedId(null)} title={t('done-t')}>
             <Close />
           </button>
         </div>
@@ -1542,36 +2155,36 @@ export default function Home() {
           onClick={ev => ev.stopPropagation()}
         >
           <button onClick={() => addEntry(openAddFor.pageNum, 'text')}>
-            <Pencil /> Texto
+            <Pencil /> {t('type-text')}
           </button>
           <button onClick={() => onPhotoPick(openAddFor.pageNum)}>
-            <ImageIcon /> Foto
+            <ImageIcon /> {t('type-photo')}
           </button>
           <button onClick={() => addEntry(openAddFor.pageNum, 'sticker')}>
-            <Heart /> Sticker
+            <Heart /> {t('type-sticker')}
           </button>
           <button onClick={() => addEntry(openAddFor.pageNum, 'date')}>
-            <Calendar /> Fecha
+            <Calendar /> {t('type-date')}
           </button>
         </div>
       )}
 
       <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPhotoFile} />
-      {uploading && <div className="uploading-pill">Subiendo foto…</div>}
+      {uploading && <div className="uploading-pill">{t('uploading')}</div>}
       {toast && <div className="uploading-pill">{toast}</div>}
 
       {textEdit && (
         <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) setTextEdit(null) }}>
           <div className="modal">
-            <h3 className="cursive">Escribe en la página</h3>
+            <h3 className="cursive">{t('write-title')}</h3>
             <textarea
               rows={5}
               value={textEdit.content}
               onChange={ev => setTextEdit({ ...textEdit, content: ev.target.value })}
-              placeholder="Un momento, una promesa, un te quiero…"
+              placeholder={t('write-placeholder')}
             />
             <label className="sel-slider" style={{ marginTop: 12 }}>
-              Tamaño
+              {t('label-size')}
               <input
                 type="range"
                 min={2}
@@ -1583,21 +2196,21 @@ export default function Home() {
             </label>
             <div className="style-row">
               {[
-                ['ink', 'Tinta'],
-                ['pink', 'Rosa'],
-                ['gold', 'Dorado'],
-              ].map(([c, label]) => (
+                ['ink', 'color-ink'],
+                ['pink', 'color-pink'],
+                ['gold', 'color-gold'],
+              ].map(([c, key]) => (
                 <button key={c} className={`style-chip ${textEdit.color === c ? 'on' : ''}`} onClick={() => setTextEdit({ ...textEdit, color: c })}>
-                  {label}
+                  {t(key as Key)}
                 </button>
               ))}
             </div>
             <div className="modal-actions">
               <button className="btn-ghost" onClick={() => setTextEdit(null)}>
-                Cancelar
+                {t('cancel')}
               </button>
               <button className="btn-primary" onClick={saveTextEdit}>
-                Guardar
+                {t('save')}
               </button>
             </div>
           </div>
@@ -1607,7 +2220,7 @@ export default function Home() {
       {stickerFor !== null && (
         <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) setStickerFor(null) }}>
           <div className="modal">
-            <h3 className="cursive">Elige un sticker</h3>
+            <h3 className="cursive">{t('sticker-title')}</h3>
             <StickerGrid onPick={pickSticker} />
           </div>
         </div>
@@ -1616,31 +2229,31 @@ export default function Home() {
       {settingsOpen && settingsDraft && (
         <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) setSettingsOpen(false) }}>
           <div className="modal">
-            <h3 className="cursive">Ajustes del libro</h3>
+            <h3 className="cursive">{t('settings-title')}</h3>
             <label className="field">
-              Título
+              {t('f-title')}
               <input value={settingsDraft.title} onChange={ev => setSettingsDraft({ ...settingsDraft, title: ev.target.value })} />
             </label>
             <div className="field-row">
               <label className="field">
-                Nombre 1
+                {t('f-name1')}
                 <input value={settingsDraft.name1} onChange={ev => setSettingsDraft({ ...settingsDraft, name1: ev.target.value })} />
               </label>
               <label className="field">
-                Nombre 2
+                {t('f-name2')}
                 <input value={settingsDraft.name2} onChange={ev => setSettingsDraft({ ...settingsDraft, name2: ev.target.value })} />
               </label>
             </div>
             <label className="field">
-              Fecha en que empezó todo
+              {t('f-date')}
               <input type="date" value={settingsDraft.startDate} onChange={ev => setSettingsDraft({ ...settingsDraft, startDate: ev.target.value })} />
             </label>
             <div className="modal-actions">
               <button className="btn-ghost" onClick={() => setSettingsOpen(false)}>
-                Cancelar
+                {t('cancel')}
               </button>
               <button className="btn-primary" onClick={saveSettings}>
-                Guardar
+                {t('save')}
               </button>
             </div>
           </div>
@@ -1658,13 +2271,13 @@ export default function Home() {
           }}
         >
           <div className="modal">
-            <h3 className="cursive">Palabra secreta</h3>
-            <p className="pwd-hint">Este libro solo lo editan quienes saben la palabra secreta. Todos los demás pueden verlo.</p>
+            <h3 className="cursive">{t('pwd-title')}</h3>
+            <p className="pwd-hint">{t('pwd-hint')}</p>
             <input
               type="password"
               value={pwdValue}
               autoFocus
-              placeholder="Escribe la palabra secreta…"
+              placeholder={t('pwd-placeholder')}
               onChange={ev => setPwdValue(ev.target.value)}
               onKeyDown={ev => {
                 if (ev.key === 'Enter') submitPwd()
@@ -1679,10 +2292,10 @@ export default function Home() {
                   setPwdValue('')
                 }}
               >
-                Cancelar
+                {t('cancel')}
               </button>
               <button className="btn-primary" onClick={submitPwd}>
-                Entrar
+                {t('enter')}
               </button>
             </div>
           </div>
@@ -1692,7 +2305,7 @@ export default function Home() {
       {lightbox && (
         <div className="modal-overlay lightbox" onClick={() => setLightbox(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={lightbox} alt="Recuerdo" />
+          <img src={lightbox} alt={t('alt-memory')} />
         </div>
       )}
     </div>

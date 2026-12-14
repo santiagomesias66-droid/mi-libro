@@ -247,6 +247,26 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   will-change: transform;
 }
 
+/* --- Anti-espejo en Safari/iPad ---
+   WebKit no cumple de forma fiable `backface-visibility: hidden` cuando la
+   cara lleva overflow + border-radius + container-type: la cara que mira al
+   otro lado se pintaba EN ESPEJO encima de la página visible (el texto y los
+   stickers se veían al revés en las hojas izquierdas). En vez de confiar en
+   el culling del navegador, cada cara «escondida» en reposo se oculta a mano
+   según el lado donde descansa su hoja. */
+.sheet.sheet-flipped:not(.flipping):not(.bending) .face.front { visibility: hidden; }
+.sheet:not(.sheet-flipped):not(.flipping):not(.bending) .face.back { visibility: hidden; }
+
+/* Y durante el volteo rígido (tapa dura y modo «menos movimiento») el culling
+   tampoco se cumple: la cara visible se cambia a mano justo a mitad del giro,
+   cuando la hoja está de canto (90°) y el cambio no se aprecia. */
+.sheet.flipping.fwd .face.front { animation: faceHideMid var(--flip-dur) both; }
+.sheet.flipping.fwd .face.back { animation: faceShowMid var(--flip-dur) both; }
+.sheet.flipping.bwd .face.front { animation: faceShowMid var(--flip-dur) both; }
+.sheet.flipping.bwd .face.back { animation: faceHideMid var(--flip-dur) both; }
+@keyframes faceHideMid { 0%, 49.9% { visibility: visible; } 50%, 100% { visibility: hidden; } }
+@keyframes faceShowMid { 0%, 49.9% { visibility: hidden; } 50%, 100% { visibility: visible; } }
+
 /* --- Volteo suave (página que se dobla como papel) --- */
 .sheet.bending { transition: none; }
 .sheet.bending .face { visibility: hidden; }
@@ -958,3 +978,62 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
   }
   .sheet { transition-duration: 0.35s; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SELECTOR DE IDIOMA (botón del globo, arriba a la derecha)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.lang-wrap {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.lang-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 10, 26, 0.72);
+  border: 1px solid rgba(255, 79, 139, 0.35);
+  color: #ffb3d1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: border-color 0.15s, color 0.15s;
+}
+.lang-btn:hover { border-color: #ff4f8b; color: #ff8ab5; }
+.lang-btn svg { width: 20px; height: 20px; }
+.lang-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  background: rgba(16, 8, 22, 0.94);
+  border: 1px solid rgba(255, 79, 139, 0.3);
+  border-radius: 14px;
+  padding: 6px;
+  min-width: 134px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+}
+.lang-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: #f2dfe9;
+  font: 500 14px/1 Quicksand, system-ui, sans-serif;
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: left;
+}
+.lang-menu button:hover { background: rgba(255, 79, 139, 0.14); color: #ffd1e6; }
+.lang-menu button.on { color: #ff87b3; font-weight: 700; }
+.lang-menu button.on::after { content: '✓'; font-size: 12px; }
