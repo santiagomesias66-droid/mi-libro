@@ -14,10 +14,10 @@ jobs:
       - name: Descargar el codigo
         uses: actions/checkout@v4
 
-      - name: Instalar Node 20
+      - name: Instalar Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Instalar Java 21
@@ -28,7 +28,7 @@ jobs:
 
       - name: Instalar dependencias y sincronizar Capacitor
         run: |
-          npm ci
+          npm install
           npx cap sync android
 
       - name: Compilar APK (instalacion directa) y AAB (Play Store)
