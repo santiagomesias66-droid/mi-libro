@@ -1,0 +1,22 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+const config: CapacitorConfig = {
+  appId: 'com.nuestrahistoria.app',
+  appName: 'Nuestra Historia',
+  webDir: 'cap-www',
+  // La app abre el libro desde la web publicada: mismo libro y mismos datos
+  // que la version web. La carpeta cap-www solo sirve de pagina de respaldo
+  // si no hay internet.
+  server: {
+    url: 'https://mi-libro-nine.vercel.app',
+    cleartext: false,
+    // Permite navegar dentro de la app (por ejemplo, el futuro inicio de
+    // sesion con Google/Facebook/Microsoft).
+    allowNavigation: ['*']
+  },
+  android: {
+    backgroundColor: '#0b0416'
+  }
+};
+
+export default config;

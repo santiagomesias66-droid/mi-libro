@@ -1,0 +1,16 @@
+{
+	"appId": "com.nuestrahistoria.app",
+	"appName": "Nuestra Historia",
+	"webDir": "cap-www",
+	"server": {
+		"url": "https://mi-libro-nine.vercel.app",
+		"cleartext": false,
+		"allowNavigation": [
+			"*"
+		]
+	},
+	"android": {
+		"backgroundColor": "#0b0416"
+	},
+	"packageClassList": []
+}
