@@ -56,6 +56,16 @@ export interface Settings {
   totalSheets: number
 }
 
+/* La cuenta que está viendo el libro (la devuelve /api/state) */
+interface Me {
+  username: string
+  displayName: string
+  bookId: number
+  partner: string | null
+  inviteCode: string | null
+  isOwner: boolean
+}
+
 /* Utilidad compartida: mantiene un número entre un mínimo y un máximo */
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
@@ -161,6 +171,33 @@ const ES = {
   'st-star-gold': 'Estrella',
   'st-sparkle-pink': 'Destello rosa',
   'st-sparkle-gold': 'Destello dorado',
+  'auth-welcome': 'Bienvenidos',
+  'auth-sub': 'Este libro es privado: entra con tu cuenta para abrirlo.',
+  'tab-login': 'Entrar',
+  'tab-register': 'Crear cuenta',
+  'auth-user': 'Usuario',
+  'auth-pass': 'Contraseña',
+  'auth-name': 'Tu nombre (como te verá tu pareja)',
+  'auth-code': 'Código de pareja (si ya tienes uno)',
+  'auth-login-btn': 'Entrar',
+  'auth-register-btn': 'Crear mi cuenta',
+  'err-auth': 'Usuario o contraseña incorrectos.',
+  'err-auth-exists': 'Ese usuario ya existe. Elige otro.',
+  'err-auth-code': 'Ese código no existe o ya fue usado.',
+  'err-auth-short': 'La contraseña necesita al menos 6 letras.',
+  'err-auth-user': 'El usuario necesita de 3 a 20 letras o números, sin espacios.',
+  'err-auth-many': 'Demasiados intentos. Espera unos minutos y prueba otra vez.',
+  'auth-or': 'o continúa con',
+  'auth-continue': 'Continuar con',
+  'err-oauth': 'No se pudo conectar con esa cuenta. Intenta de nuevo.',
+  'acct-title': 'Nuestra cuenta',
+  'acct-partner-none': 'Todavía sin pareja vinculada',
+  'acct-partner-with': 'Viendo el libro con {name}',
+  'acct-invite': 'Código de pareja',
+  'acct-invite-hint': 'Comparte este código: tu pareja lo escribe al crear su cuenta y los dos verán este mismo libro.',
+  'acct-invite-new': 'Generar otro código',
+  'acct-copied': '¡Código copiado!',
+  'logout': 'Salir de la cuenta',
 }
 
 type Key = keyof typeof ES
@@ -236,6 +273,33 @@ const EN: Record<Key, string> = {
   'st-star-gold': 'Star',
   'st-sparkle-pink': 'Pink sparkle',
   'st-sparkle-gold': 'Golden sparkle',
+  'auth-welcome': 'Welcome',
+  'auth-sub': 'This book is private: sign in to open it.',
+  'tab-login': 'Sign in',
+  'tab-register': 'Create account',
+  'auth-user': 'Username',
+  'auth-pass': 'Password',
+  'auth-name': 'Your name (what your partner sees)',
+  'auth-code': 'Partner code (if you have one)',
+  'auth-login-btn': 'Sign in',
+  'auth-register-btn': 'Create my account',
+  'err-auth': 'Wrong username or password.',
+  'err-auth-exists': 'That username already exists. Choose another.',
+  'err-auth-code': 'That code does not exist or was already used.',
+  'err-auth-short': 'The password needs at least 6 characters.',
+  'err-auth-user': 'The username needs 3–20 letters or numbers, no spaces.',
+  'err-auth-many': 'Too many attempts. Wait a few minutes and try again.',
+  'auth-or': 'or continue with',
+  'auth-continue': 'Continue with',
+  'err-oauth': 'Could not connect to that account. Please try again.',
+  'acct-title': 'Our account',
+  'acct-partner-none': 'No partner linked yet',
+  'acct-partner-with': 'Sharing this book with {name}',
+  'acct-invite': 'Partner code',
+  'acct-invite-hint': 'Share this code: your partner types it when creating their account and you both see the same book.',
+  'acct-invite-new': 'Generate another code',
+  'acct-copied': 'Code copied!',
+  'logout': 'Sign out',
 }
 
 const PT: Record<Key, string> = {
@@ -309,6 +373,33 @@ const PT: Record<Key, string> = {
   'st-star-gold': 'Estrela',
   'st-sparkle-pink': 'Brilho rosa',
   'st-sparkle-gold': 'Brilho dourado',
+  'auth-welcome': 'Bem-vindos',
+  'auth-sub': 'Este livro é privado: entre com a sua conta para abri-lo.',
+  'tab-login': 'Entrar',
+  'tab-register': 'Criar conta',
+  'auth-user': 'Usuário',
+  'auth-pass': 'Senha',
+  'auth-name': 'Seu nome (como seu par vai ver)',
+  'auth-code': 'Código do par (se já tiver um)',
+  'auth-login-btn': 'Entrar',
+  'auth-register-btn': 'Criar minha conta',
+  'err-auth': 'Usuário ou senha incorretos.',
+  'err-auth-exists': 'Esse usuário já existe. Escolha outro.',
+  'err-auth-code': 'Esse código não existe ou já foi usado.',
+  'err-auth-short': 'A senha precisa de pelo menos 6 caracteres.',
+  'err-auth-user': 'O usuário precisa de 3 a 20 letras ou números, sem espaços.',
+  'err-auth-many': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
+  'auth-or': 'ou continue com',
+  'auth-continue': 'Continuar com',
+  'err-oauth': 'Não foi possível conectar com essa conta. Tente de novo.',
+  'acct-title': 'Nossa conta',
+  'acct-partner-none': 'Ainda sem par vinculado',
+  'acct-partner-with': 'Vendo o livro com {name}',
+  'acct-invite': 'Código do par',
+  'acct-invite-hint': 'Compartilhe este código: seu par digita ao criar a conta e os dois veem o mesmo livro.',
+  'acct-invite-new': 'Gerar outro código',
+  'acct-copied': 'Código copiado!',
+  'logout': 'Sair da conta',
 }
 
 const FR: Record<Key, string> = {
@@ -382,6 +473,33 @@ const FR: Record<Key, string> = {
   'st-star-gold': 'Étoile',
   'st-sparkle-pink': 'Éclat rose',
   'st-sparkle-gold': 'Éclat doré',
+  'auth-welcome': 'Bienvenue',
+  'auth-sub': 'Ce livre est privé : connecte-toi pour l’ouvrir.',
+  'tab-login': 'Se connecter',
+  'tab-register': 'Créer un compte',
+  'auth-user': 'Identifiant',
+  'auth-pass': 'Mot de passe',
+  'auth-name': 'Ton nom (tel que le verra ton partenaire)',
+  'auth-code': 'Code de couple (si tu en as un)',
+  'auth-login-btn': 'Se connecter',
+  'auth-register-btn': 'Créer mon compte',
+  'err-auth': 'Identifiant ou mot de passe incorrect.',
+  'err-auth-exists': 'Cet identifiant existe déjà. Choisis-en un autre.',
+  'err-auth-code': 'Ce code n’existe pas ou a déjà été utilisé.',
+  'err-auth-short': 'Le mot de passe doit avoir au moins 6 caractères.',
+  'err-auth-user': 'L’identifiant doit avoir 3 à 20 lettres ou chiffres, sans espaces.',
+  'err-auth-many': 'Trop de tentatives. Attends quelques minutes et réessaie.',
+  'auth-or': 'ou continuer avec',
+  'auth-continue': 'Continuer avec',
+  'err-oauth': 'Impossible de se connecter avec ce compte. Réessaie.',
+  'acct-title': 'Notre compte',
+  'acct-partner-none': 'Pas encore de partenaire lié',
+  'acct-partner-with': 'Ce livre est partagé avec {name}',
+  'acct-invite': 'Code de couple',
+  'acct-invite-hint': 'Partage ce code : ton partenaire l’écrit en créant son compte et vous verrez le même livre.',
+  'acct-invite-new': 'Générer un autre code',
+  'acct-copied': 'Code copié !',
+  'logout': 'Se déconnecter',
 }
 
 const IT: Record<Key, string> = {
@@ -455,6 +573,33 @@ const IT: Record<Key, string> = {
   'st-star-gold': 'Stella',
   'st-sparkle-pink': 'Scintilla rosa',
   'st-sparkle-gold': 'Scintilla dorata',
+  'auth-welcome': 'Benvenuti',
+  'auth-sub': 'Questo libro è privato: accedi con il tuo account per aprirlo.',
+  'tab-login': 'Accedi',
+  'tab-register': 'Crea account',
+  'auth-user': 'Nome utente',
+  'auth-pass': 'Password',
+  'auth-name': 'Il tuo nome (come ti vedrà il partner)',
+  'auth-code': 'Codice di coppia (se ne hai uno)',
+  'auth-login-btn': 'Accedi',
+  'auth-register-btn': 'Crea il mio account',
+  'err-auth': 'Nome utente o password errati.',
+  'err-auth-exists': 'Questo nome utente esiste già. Scegline un altro.',
+  'err-auth-code': 'Questo codice non esiste o è già stato usato.',
+  'err-auth-short': 'La password deve avere almeno 6 caratteri.',
+  'err-auth-user': 'Il nome utente deve avere da 3 a 20 lettere o numeri, senza spazi.',
+  'err-auth-many': 'Troppi tentativi. Attendi qualche minuto e riprova.',
+  'auth-or': 'oppure continua con',
+  'auth-continue': 'Continua con',
+  'err-oauth': 'Impossibile connettersi a questo account. Riprova.',
+  'acct-title': 'Il nostro account',
+  'acct-partner-none': 'Ancora nessun partner collegato',
+  'acct-partner-with': 'Stai guardando il libro con {name}',
+  'acct-invite': 'Codice di coppia',
+  'acct-invite-hint': 'Condividi questo codice: il partner lo scrive quando crea il suo account e entrambi vedrete lo stesso libro.',
+  'acct-invite-new': 'Genera un altro codice',
+  'acct-copied': 'Codice copiato!',
+  'logout': 'Esci dall’account',
 }
 
 const DE: Record<Key, string> = {
@@ -528,6 +673,33 @@ const DE: Record<Key, string> = {
   'st-star-gold': 'Stern',
   'st-sparkle-pink': 'Rosa Funkeln',
   'st-sparkle-gold': 'Goldenes Funkeln',
+  'auth-welcome': 'Willkommen',
+  'auth-sub': 'Dieses Buch ist privat: Melde dich an, um es zu öffnen.',
+  'tab-login': 'Anmelden',
+  'tab-register': 'Konto erstellen',
+  'auth-user': 'Benutzername',
+  'auth-pass': 'Passwort',
+  'auth-name': 'Dein Name (so sieht dich dein Schatz)',
+  'auth-code': 'Paar-Code (falls du einen hast)',
+  'auth-login-btn': 'Anmelden',
+  'auth-register-btn': 'Mein Konto erstellen',
+  'err-auth': 'Benutzername oder Passwort falsch.',
+  'err-auth-exists': 'Dieser Benutzername existiert schon. Wähle einen anderen.',
+  'err-auth-code': 'Dieser Code existiert nicht oder wurde schon benutzt.',
+  'err-auth-short': 'Das Passwort braucht mindestens 6 Zeichen.',
+  'err-auth-user': 'Der Benutzername braucht 3–20 Buchstaben oder Zahlen, ohne Leerzeichen.',
+  'err-auth-many': 'Zu viele Versuche. Warte ein paar Minuten und versuche es erneut.',
+  'auth-or': 'oder weiter mit',
+  'auth-continue': 'Weiter mit',
+  'err-oauth': 'Verbindung mit diesem Konto nicht möglich. Versuche es erneut.',
+  'acct-title': 'Unser Konto',
+  'acct-partner-none': 'Noch ohne verknüpften Schatz',
+  'acct-partner-with': 'Dieses Buch zusammen mit {name}',
+  'acct-invite': 'Paar-Code',
+  'acct-invite-hint': 'Teile diesen Code: dein Schatz schreibt ihn beim Erstellen des Kontos, dann seht ihr beide dasselbe Buch.',
+  'acct-invite-new': 'Anderen Code erzeugen',
+  'acct-copied': 'Code kopiert!',
+  'logout': 'Abmelden',
 }
 
 const TEXTOS: Record<Lang, Record<Key, string>> = { es: ES, en: EN, pt: PT, fr: FR, it: IT, de: DE }
@@ -1426,6 +1598,208 @@ function Book(props: BookProps) {
   )
 }
 
+/* ---------- Pantalla de entrar / crear cuenta (el registro) ----------
+   Se muestra cuando el servidor responde «needAuth»: sin cuenta no se ve
+   nada del libro. Quien crea la PRIMERA cuenta hereda el libro que ya
+   existía; quien trae un código de pareja entra al libro de su pareja. */
+/* Los escudos oficiales de las plataformas (SVG pequeños, sin imágenes externas) */
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  )
+}
+function AppleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.58.12 2.78.75 3.57 1.9-3.28 1.97-2.49 6.3.71 7.52-.66 1.7-1.51 3.36-2.93 3.59zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+    </svg>
+  )
+}
+function FacebookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden>
+      <path fill="#1877F2" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.09 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.49h-2.8V24C19.61 23.09 24 18.1 24 12.07z" />
+    </svg>
+  )
+}
+
+function AuthScreen({ onDone }: { onDone: () => void }) {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  /* ¿Qué plataformas de ingreso hay activas? Depende de las llaves que
+     estén definidas en el servidor; sin llaves, los botones no aparecen */
+  const [providers, setProviders] = useState<{ google: boolean; apple: boolean; facebook: boolean } | null>(null)
+
+  const ERRORES: Record<string, Key> = {
+    'auth-bad': 'err-auth',
+    'user-exists': 'err-auth-exists',
+    'code-bad': 'err-auth-code',
+    'code-used': 'err-auth-code',
+    'pass-short': 'err-auth-short',
+    'user-invalid': 'err-auth-user',
+    'too-many': 'err-auth-many',
+  }
+  /* Errores que llegan de vuelta de la plataforma (?autherror=…) */
+  const ERRORES_OAUTH: Record<string, Key> = {
+    oauth: 'err-oauth',
+    noauth: 'err-oauth',
+    state: 'err-oauth',
+    'code-bad': 'err-auth-code',
+    'code-used': 'err-auth-code',
+  }
+
+  useEffect(() => {
+    fetch('/api/auth/providers')
+      .then(r => r.json())
+      .then(j =>
+        setProviders({
+          google: Boolean(j?.google),
+          apple: Boolean(j?.apple),
+          facebook: Boolean(j?.facebook),
+        })
+      )
+      .catch(() => setProviders(null))
+    /* Si la plataforma devolvió un error, mostrarlo aquí y limpiar la URL */
+    try {
+      const q = new URLSearchParams(window.location.search)
+      const e = q.get('autherror')
+      if (e) {
+        setErr(t(ERRORES_OAUTH[e] ?? 'err-oauth'))
+        q.delete('autherror')
+        const rest = q.toString()
+        window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''))
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault()
+    if (busy) return
+    setErr('')
+    setBusy(true)
+    try {
+      const r = await fetch(mode === 'login' ? '/api/auth/login' : '/api/auth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          mode === 'login'
+            ? { username, password }
+            : { username, password, displayName, inviteCode: code.trim() }
+        ),
+      })
+      if (r.ok) {
+        onDone()
+        return
+      }
+      const j = await r.json().catch(() => null)
+      const e = typeof j?.error === 'string' ? j.error : ''
+      setErr(e && ERRORES[e] ? t(ERRORES[e]) : t('err-connection'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* Si hay un código de pareja escrito, viaja con el botón para que la
+     cuenta nueva entre directo al libro de la pareja */
+  const codeQ = code.trim() ? `?code=${encodeURIComponent(code.trim().toUpperCase())}` : ''
+  const anyProvider = providers && (providers.google || providers.apple || providers.facebook)
+
+  return (
+    <div className="boot">
+      <div className="boot-inner">
+        <div className="boot-heart">
+          <Heart />
+        </div>
+        <h2 className="cursive auth-title">{t('auth-welcome')}</h2>
+        <p className="auth-sub">{t('auth-sub')}</p>
+        <form className="auth-card" onSubmit={submit}>
+          <div className="auth-tabs">
+            <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setErr('') }}>
+              {t('tab-login')}
+            </button>
+            <button type="button" className={mode === 'register' ? 'on' : ''} onClick={() => { setMode('register'); setErr('') }}>
+              {t('tab-register')}
+            </button>
+          </div>
+          <label className="field">
+            {t('auth-user')}
+            <input
+              value={username}
+              autoCapitalize="none"
+              autoComplete="username"
+              onChange={ev => setUsername(ev.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            {t('auth-pass')}
+            <input
+              type="password"
+              value={password}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              onChange={ev => setPassword(ev.target.value)}
+              required
+            />
+          </label>
+          {mode === 'register' && (
+            <>
+              <label className="field">
+                {t('auth-name')}
+                <input value={displayName} onChange={ev => setDisplayName(ev.target.value)} />
+              </label>
+              <label className="field">
+                {t('auth-code')}
+                <input
+                  value={code}
+                  autoCapitalize="characters"
+                  onChange={ev => setCode(ev.target.value.toUpperCase())}
+                  placeholder="ABCD2345"
+                />
+              </label>
+            </>
+          )}
+          {err && <p className="auth-err">{err}</p>}
+          <button className="btn-primary auth-btn" disabled={busy}>
+            {busy ? '…' : mode === 'login' ? t('auth-login-btn') : t('auth-register-btn')}
+          </button>
+          {anyProvider && (
+            <div className="oauth-block">
+              <div className="oauth-div"><span>{t('auth-or')}</span></div>
+              {providers!.google && (
+                <a className="oauth-btn" href={`/api/auth/oauth/google${codeQ}`}>
+                  <GoogleIcon /> {t('auth-continue')} Google
+                </a>
+              )}
+              {providers!.apple && (
+                <a className="oauth-btn apple" href={`/api/auth/oauth/apple${codeQ}`}>
+                  <AppleIcon /> {t('auth-continue')} Apple
+                </a>
+              )}
+              {providers!.facebook && (
+                <a className="oauth-btn" href={`/api/auth/oauth/facebook${codeQ}`}>
+                  <FacebookIcon /> {t('auth-continue')} Facebook
+                </a>
+              )}
+            </div>
+          )}
+        </form>
+      </div>
+    </div>
+  )
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    7. LA APP — la pantalla completa: carga de datos, HUD, navegación,
    modo edición, modales de texto/stickers/ajustes y subida de fotos.
@@ -1461,6 +1835,9 @@ function resizeImage(file: File, max = 1200, q = 0.85): Promise<Blob> {
 
 export default function Home() {
   const [settings, setSettings] = useState<Settings | null>(null)
+  /* La cuenta que está viendo el libro (viene con /api/state) */
+  const [me, setMe] = useState<Me | null>(null)
+  const [needAuth, setNeedAuth] = useState(false)
   const [entries, setEntries] = useState<PageEntry[]>([])
   const [error, setError] = useState(false)
   const [bootKey, setBootKey] = useState(0)
@@ -1579,6 +1956,13 @@ export default function Home() {
       headers: { ...(opts.headers ?? {}), 'x-edit-password': savedClave() },
     })
     if (r.status === 401) {
+      /* 401 por sesión terminada ≠ 401 por palabra secreta: se distingue
+         por el cuerpo {needAuth:true} del servidor */
+      const j = await r.clone().json().catch(() => null)
+      if (j && j.needAuth) {
+        setNeedAuth(true)
+        return r
+      }
       try {
         localStorage.removeItem('libro-clave')
       } catch {}
@@ -1702,12 +2086,19 @@ export default function Home() {
   useEffect(() => {
     setError(false)
     fetch('/api/state')
-      .then(r => r.json())
-      .then(d => {
+      .then(async r => {
+        if (r.status === 401) {
+          /* Sin sesión: la pantalla de entrar/crear cuenta manda */
+          setNeedAuth(true)
+          return
+        }
+        const d = await r.json()
         setSettings(d.settings)
         entriesRef.current = d.entries
         setEntries(d.entries)
         setEditLocked(Boolean(d.editLocked))
+        setMe(d.me ?? null)
+        setNeedAuth(false)
       })
       .catch(() => setError(true))
   }, [bootKey])
@@ -1900,6 +2291,27 @@ export default function Home() {
     setSettingsOpen(false)
   }
 
+  /* ---- La cuenta: código de pareja y salir ---- */
+  async function regenInvite() {
+    const r = await apiFetch('/api/auth/invite', { method: 'POST' })
+    if (!r.ok) return
+    const j = await r.json()
+    setMe(m => (m ? { ...m, inviteCode: typeof j.inviteCode === 'string' ? j.inviteCode : null } : m))
+  }
+
+  async function doLogout() {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch {}
+    setMe(null)
+    setSettings(null)
+    setEntries([])
+    setEditMode(false)
+    setSelectedId(null)
+    setSettingsOpen(false)
+    setNeedAuth(true)
+  }
+
   /* ---- Corazones flotantes decorativos ---- */
   const hearts = useMemo(
     () =>
@@ -1912,6 +2324,10 @@ export default function Home() {
       })),
     []
   )
+
+  if (needAuth) {
+    return <AuthScreen onDone={() => setBootKey(k => k + 1)} />
+  }
 
   if (error) {
     return (
@@ -2248,6 +2664,47 @@ export default function Home() {
               {t('f-date')}
               <input type="date" value={settingsDraft.startDate} onChange={ev => setSettingsDraft({ ...settingsDraft, startDate: ev.target.value })} />
             </label>
+
+            {me && (
+              <div className="acct">
+                <div className="acct-divider" />
+                <h4 className="acct-h">{t('acct-title')}</h4>
+                <p className="acct-line">
+                  <span className="acct-user-chip">{me.displayName}</span>
+                  <span className="acct-username">@{me.username}</span>
+                </p>
+                <p className="acct-partner">
+                  {me.partner ? t('acct-partner-with', { name: me.partner }) : t('acct-partner-none')}
+                </p>
+                {me.inviteCode ? (
+                  <div className="acct-invite">
+                    <span className="acct-invite-label">{t('acct-invite')}</span>
+                    <button
+                      type="button"
+                      className="code-pill"
+                      title={t('acct-invite-hint')}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(me.inviteCode ?? '')
+                        } catch {}
+                        showToast(t('acct-copied'))
+                      }}
+                    >
+                      {me.inviteCode}
+                    </button>
+                    <p className="acct-invite-hint">{t('acct-invite-hint')}</p>
+                  </div>
+                ) : !me.partner ? (
+                  <button type="button" className="btn-ghost acct-btn" onClick={regenInvite}>
+                    {t('acct-invite-new')}
+                  </button>
+                ) : null}
+                <button type="button" className="btn-ghost acct-btn acct-logout" onClick={doLogout}>
+                  {t('logout')}
+                </button>
+              </div>
+            )}
+
             <div className="modal-actions">
               <button className="btn-ghost" onClick={() => setSettingsOpen(false)}>
                 {t('cancel')}
