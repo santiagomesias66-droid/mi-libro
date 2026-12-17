@@ -26,6 +26,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, ReactNode } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import GamesHub, { type GameId, type ShopItem } from './games'
 
 /* ═══════════════════════════════════════════════════════════════════════════
    1. TIPOS
@@ -42,7 +43,8 @@ export interface PageEntry {
   width: number // ancho en % de la página
   rotation: number // giro en grados
   size: number // tamaño de letra (texto/fecha)
-  color: string // 'ink' | 'pink' | 'gold' | 'default'
+  color: string // 'ink' | 'pink' | 'gold' | un color libre en hex (#rrggbb)
+  font?: string // fuente del texto: '' = cursiva | 'serif' | 'hand' | 'sans'
   createdAt?: string
 }
 
@@ -54,6 +56,9 @@ export interface Settings {
   name2: string
   startDate: string
   totalSheets: number
+  palette: string // paleta de colores del libro ('rosa', 'negro', …)
+  bgStyle: string // fondo del libro ('estrellas', 'planetas', 'galaxia')
+  iconTheme: string // icono de la app ('libro', 'manos')
 }
 
 /* La cuenta que está viendo el libro (la devuelve /api/state) */
@@ -64,6 +69,9 @@ interface Me {
   partner: string | null
   inviteCode: string | null
   isOwner: boolean
+  coins: number // monedas ganadas en los minijuegos
+  owned: string[] // stickers de la tienda ya comprados
+  members: string[] // nombres de las personas del libro (pareja o grupo)
 }
 
 /* Utilidad compartida: mantiene un número entre un mínimo y un máximo */
@@ -194,10 +202,72 @@ const ES = {
   'acct-partner-none': 'Todavía sin pareja vinculada',
   'acct-partner-with': 'Viendo el libro con {name}',
   'acct-invite': 'Código de pareja',
-  'acct-invite-hint': 'Comparte este código: tu pareja lo escribe al crear su cuenta y los dos verán este mismo libro.',
+  'acct-invite-hint': 'Comparte este código: tu pareja lo escribe en Ajustes › Nuestra cuenta (después de crear la suya) y los dos verán este mismo libro.',
   'acct-invite-new': 'Generar otro código',
   'acct-copied': '¡Código copiado!',
   'logout': 'Salir de la cuenta',
+  /* Barra inferior y minijuegos */
+  'tab-book': 'Libro',
+  'tab-games': 'Juegos',
+  'tab-settings': 'Ajustes',
+  'coins-earned': '+{n} monedas',
+  'bought-toast': '¡Sticker comprado! Ya está en tu lista de stickers.',
+  'link-banner': 'Los dos ya tienen cuenta: conéctense para ver el mismo libro',
+  /* Apariencia */
+  'ap-title': 'Apariencia',
+  'ap-bg': 'Fondo',
+  'bg-estrellas': 'Estrellas',
+  'bg-planetas': 'Planetas',
+  'bg-galaxia': 'Universo girando',
+  'ap-palette': 'Paleta de colores',
+  'pal-rosa': 'Rosa',
+  'pal-negro': 'Negro',
+  'pal-rojo': 'Rojo',
+  'pal-morado': 'Morado',
+  'pal-azul': 'Azul',
+  'pal-menta': 'Menta',
+  'pal-atardecer': 'Atardecer',
+  'ap-note': 'El fondo se anima solo: ustedes solo eligen cuál quieren.',
+  'ap-icon': 'Icono de la app',
+  'ap-icon-libro': 'Libro rosa',
+  'ap-icon-manos': 'Apretón de manos',
+  'ap-icon-note': 'En el celular con la app instalada cambia el icono real del teléfono; en la web cambia el favicon. Guarda para aplicarlo.',
+  /* Tipografía */
+  'label-font': 'Tipo de letra',
+  'font-cursive': 'Cursiva',
+  'font-serif': 'Clásica',
+  'font-hand': 'Manuscrita',
+  'font-sans': 'Moderna',
+  /* Cuenta / pareja / grupo */
+  'acct-members': 'Personas en este libro',
+  'acct-link-title': 'Unirme al libro de mi pareja',
+  'acct-link-ph': 'CÓDIGO',
+  'acct-link-btn': 'Unirme',
+  'acct-link-ok': '¡Listo! Ya están en el mismo libro.',
+  'acct-link-err': 'Ese código no existe o el libro está lleno.',
+  'acct-group-invite': 'Invitar amigos al libro (grupo)',
+  /* Registro */
+  'oauth-missing': '¿No aparece una plataforma? Su llave aún no está configurada en el servidor.',
+  'legal-privacy': 'Privacidad',
+  'legal-terms': 'Términos',
+  'legal-data': 'Borrar datos',
+  /* Personas y chat del libro */
+  'tab-people': 'Personas',
+  'people-title': 'Quiénes están en este libro',
+  'people-you': 'Tú',
+  'people-total': '{n} personas en este libro',
+  'chat-title': 'Conversación del libro',
+  'chat-ph': 'Escribe un mensaje…',
+  'chat-empty': 'Todavía no hay mensajes. ¡Escribe el primero!',
+  'color-free': 'Color libre',
+  'font-mono': 'Mecánica',
+  'font-black': 'Rotunda',
+  'acct-group-close': 'Cerrar grupo (nadie más podrá entrar)',
+  'acct-backup': 'Descargar copia del libro',
+  'st-zorro': 'Zorro',
+  'st-unicornio': 'Unicornio',
+  'st-dino': 'Dino',
+  'st-pinguino': 'Pingüino',
 }
 
 type Key = keyof typeof ES
@@ -296,10 +366,67 @@ const EN: Record<Key, string> = {
   'acct-partner-none': 'No partner linked yet',
   'acct-partner-with': 'Sharing this book with {name}',
   'acct-invite': 'Partner code',
-  'acct-invite-hint': 'Share this code: your partner types it when creating their account and you both see the same book.',
+  'acct-invite-hint': 'Share this code: your partner types it in Settings › Our account (after creating theirs) and you both see the same book.',
   'acct-invite-new': 'Generate another code',
   'acct-copied': 'Code copied!',
   'logout': 'Sign out',
+  /* Bottom bar & mini-games */
+  'tab-book': 'Book',
+  'tab-games': 'Games',
+  'tab-settings': 'Settings',
+  'coins-earned': '+{n} coins',
+  'bought-toast': 'Sticker bought! It is now in your sticker list.',
+  'link-banner': 'You both have an account: connect to see the same book',
+  'ap-title': 'Appearance',
+  'ap-bg': 'Background',
+  'bg-estrellas': 'Stars',
+  'bg-planetas': 'Planets',
+  'bg-galaxia': 'Turning universe',
+  'ap-palette': 'Color palette',
+  'pal-rosa': 'Pink',
+  'pal-negro': 'Black',
+  'pal-rojo': 'Red',
+  'pal-morado': 'Purple',
+  'pal-azul': 'Blue',
+  'pal-menta': 'Mint',
+  'pal-atardecer': 'Sunset',
+  'ap-note': 'The background animates by itself: you just pick one.',
+  'ap-icon': 'App icon',
+  'ap-icon-libro': 'Pink book',
+  'ap-icon-manos': 'Handshake',
+  'ap-icon-note': 'In the installed phone app the real launcher icon changes; on the web the favicon changes. Save to apply.',
+  'label-font': 'Font',
+  'font-cursive': 'Cursive',
+  'font-serif': 'Classic',
+  'font-hand': 'Handwritten',
+  'font-sans': 'Modern',
+  'acct-members': 'People in this book',
+  'acct-link-title': 'Join your partner’s book',
+  'acct-link-ph': 'CODE',
+  'acct-link-btn': 'Join',
+  'acct-link-ok': 'Done! You are now in the same book.',
+  'acct-link-err': 'That code does not exist or the book is full.',
+  'acct-group-invite': 'Invite friends to the book (group)',
+  'oauth-missing': 'A platform missing? Its key is not set on the server yet.',
+  'legal-privacy': 'Privacy',
+  'legal-terms': 'Terms',
+  'legal-data': 'Delete data',
+  'tab-people': 'People',
+  'people-title': 'Who is in this book',
+  'people-you': 'You',
+  'people-total': '{n} people in this book',
+  'chat-title': 'Book chat',
+  'chat-ph': 'Write a message…',
+  'chat-empty': 'No messages yet. Write the first one!',
+  'color-free': 'Any color',
+  'font-mono': 'Typewriter',
+  'font-black': 'Chunky',
+  'acct-group-close': 'Close group (no one else can join)',
+  'acct-backup': 'Download book copy',
+  'st-zorro': 'Fox',
+  'st-unicornio': 'Unicorn',
+  'st-dino': 'Dino',
+  'st-pinguino': 'Penguin',
 }
 
 const PT: Record<Key, string> = {
@@ -396,10 +523,66 @@ const PT: Record<Key, string> = {
   'acct-partner-none': 'Ainda sem par vinculado',
   'acct-partner-with': 'Vendo o livro com {name}',
   'acct-invite': 'Código do par',
-  'acct-invite-hint': 'Compartilhe este código: seu par digita ao criar a conta e os dois veem o mesmo livro.',
+  'acct-invite-hint': 'Compartilhe este código: seu par digita em Ajustes › Nossa conta (depois de criar a dele) e os dois veem o mesmo livro.',
   'acct-invite-new': 'Gerar outro código',
   'acct-copied': 'Código copiado!',
   'logout': 'Sair da conta',
+  'tab-book': 'Livro',
+  'tab-games': 'Jogos',
+  'tab-settings': 'Ajustes',
+  'coins-earned': '+{n} moedas',
+  'bought-toast': 'Adesivo comprado! Já está na sua lista de adesivos.',
+  'link-banner': 'Vocês dois já têm conta: conectem-se para ver o mesmo livro',
+  'ap-title': 'Aparência',
+  'ap-bg': 'Fundo',
+  'bg-estrellas': 'Estrelas',
+  'bg-planetas': 'Planetas',
+  'bg-galaxia': 'Universo girando',
+  'ap-palette': 'Paleta de cores',
+  'pal-rosa': 'Rosa',
+  'pal-negro': 'Preto',
+  'pal-rojo': 'Vermelho',
+  'pal-morado': 'Roxo',
+  'pal-azul': 'Azul',
+  'pal-menta': 'Menta',
+  'pal-atardecer': 'Pôr do sol',
+  'ap-note': 'O fundo se move sozinho: vocês só escolhem qual querem.',
+  'ap-icon': 'Ícone do app',
+  'ap-icon-libro': 'Livro rosa',
+  'ap-icon-manos': 'Aperto de mãos',
+  'ap-icon-note': 'No celular com o app instalado muda o ícone real; na web muda o favicon. Salve para aplicar.',
+  'label-font': 'Tipo de letra',
+  'font-cursive': 'Cursiva',
+  'font-serif': 'Clássica',
+  'font-hand': 'Manuscrita',
+  'font-sans': 'Moderna',
+  'acct-members': 'Pessoas neste livro',
+  'acct-link-title': 'Entrar no livro do meu par',
+  'acct-link-ph': 'CÓDIGO',
+  'acct-link-btn': 'Entrar',
+  'acct-link-ok': 'Pronto! Agora estão no mesmo livro.',
+  'acct-link-err': 'Esse código não existe ou o livro está cheio.',
+  'acct-group-invite': 'Convidar amigos para o livro (grupo)',
+  'oauth-missing': 'Faltou alguma plataforma? A chave dela ainda não está configurada no servidor.',
+  'legal-privacy': 'Privacidade',
+  'legal-terms': 'Termos',
+  'legal-data': 'Apagar dados',
+  'tab-people': 'Pessoas',
+  'people-title': 'Quem está neste livro',
+  'people-you': 'Você',
+  'people-total': '{n} pessoas neste livro',
+  'chat-title': 'Conversa do livro',
+  'chat-ph': 'Escreva uma mensagem…',
+  'chat-empty': 'Ainda não há mensagens. Escreva a primeira!',
+  'color-free': 'Cor livre',
+  'font-mono': 'Mecânica',
+  'font-black': 'Pezuda',
+  'acct-group-close': 'Fechar grupo (ninguém mais entra)',
+  'acct-backup': 'Baixar cópia do livro',
+  'st-zorro': 'Raposa',
+  'st-unicornio': 'Unicórnio',
+  'st-dino': 'Dino',
+  'st-pinguino': 'Pinguim',
 }
 
 const FR: Record<Key, string> = {
@@ -496,10 +679,66 @@ const FR: Record<Key, string> = {
   'acct-partner-none': 'Pas encore de partenaire lié',
   'acct-partner-with': 'Ce livre est partagé avec {name}',
   'acct-invite': 'Code de couple',
-  'acct-invite-hint': 'Partage ce code : ton partenaire l’écrit en créant son compte et vous verrez le même livre.',
+  'acct-invite-hint': 'Partage ce code : ton partenaire l’écrit dans Réglages › Notre compte (après avoir créé le sien) et vous verrez le même livre.',
   'acct-invite-new': 'Générer un autre code',
   'acct-copied': 'Code copié !',
   'logout': 'Se déconnecter',
+  'tab-book': 'Livre',
+  'tab-games': 'Jeux',
+  'tab-settings': 'Réglages',
+  'coins-earned': '+{n} pièces',
+  'bought-toast': 'Sticker acheté ! Il est dans votre liste de stickers.',
+  'link-banner': 'Vous avez tous les deux un compte : connectez-vous pour voir le même livre',
+  'ap-title': 'Apparence',
+  'ap-bg': 'Fond',
+  'bg-estrellas': 'Étoiles',
+  'bg-planetas': 'Planètes',
+  'bg-galaxia': 'Univers qui tourne',
+  'ap-palette': 'Palette de couleurs',
+  'pal-rosa': 'Rose',
+  'pal-negro': 'Noir',
+  'pal-rojo': 'Rouge',
+  'pal-morado': 'Violet',
+  'pal-azul': 'Bleu',
+  'pal-menta': 'Menthe',
+  'pal-atardecer': 'Couchant',
+  'ap-note': 'Le fond s’anime tout seul : vous choisissez juste lequel.',
+  'ap-icon': 'Icône de l’app',
+  'ap-icon-libro': 'Livre rose',
+  'ap-icon-manos': 'Poignée de main',
+  'ap-icon-note': 'Sur l’appli installée, l’icône réelle du téléphone change ; sur le web, c’est la favicon. Enregistrez pour appliquer.',
+  'label-font': 'Police',
+  'font-cursive': 'Cursive',
+  'font-serif': 'Classique',
+  'font-hand': 'Manuscrite',
+  'font-sans': 'Moderne',
+  'acct-members': 'Personnes dans ce livre',
+  'acct-link-title': 'Rejoindre le livre de mon partenaire',
+  'acct-link-ph': 'CODE',
+  'acct-link-btn': 'Rejoindre',
+  'acct-link-ok': 'C’est fait ! Vous êtes dans le même livre.',
+  'acct-link-err': 'Ce code n’existe pas ou le livre est plein.',
+  'acct-group-invite': 'Inviter des amis au livre (groupe)',
+  'oauth-missing': 'Une plateforme manque ? Sa clé n’est pas encore configurée sur le serveur.',
+  'legal-privacy': 'Confidentialité',
+  'legal-terms': 'Conditions',
+  'legal-data': 'Supprimer données',
+  'tab-people': 'Personnes',
+  'people-title': 'Qui est dans ce livre',
+  'people-you': 'Vous',
+  'people-total': '{n} personnes dans ce livre',
+  'chat-title': 'Discussion du livre',
+  'chat-ph': 'Écris un message…',
+  'chat-empty': 'Pas encore de messages. Écris le premier !',
+  'color-free': 'Couleur libre',
+  'font-mono': 'Mécanique',
+  'font-black': 'Costaud',
+  'acct-group-close': 'Fermer le groupe (plus personne ne peut entrer)',
+  'acct-backup': 'Télécharger une copie du livre',
+  'st-zorro': 'Renard',
+  'st-unicornio': 'Licorn',
+  'st-dino': 'Dino',
+  'st-pinguino': 'Pingouin',
 }
 
 const IT: Record<Key, string> = {
@@ -596,10 +835,66 @@ const IT: Record<Key, string> = {
   'acct-partner-none': 'Ancora nessun partner collegato',
   'acct-partner-with': 'Stai guardando il libro con {name}',
   'acct-invite': 'Codice di coppia',
-  'acct-invite-hint': 'Condividi questo codice: il partner lo scrive quando crea il suo account e entrambi vedrete lo stesso libro.',
+  'acct-invite-hint': 'Condividi questo codice: il partner lo scrive in Impostazioni › Il nostro account (dopo aver creato il suo) e entrambi vedrete lo stesso libro.',
   'acct-invite-new': 'Genera un altro codice',
   'acct-copied': 'Codice copiato!',
   'logout': 'Esci dall’account',
+  'tab-book': 'Libro',
+  'tab-games': 'Giochi',
+  'tab-settings': 'Impostazioni',
+  'coins-earned': '+{n} monete',
+  'bought-toast': 'Sticker comprato! Ora è nella tua lista di sticker.',
+  'link-banner': 'Avete entrambi un account: collegatevi per vedere lo stesso libro',
+  'ap-title': 'Aspetto',
+  'ap-bg': 'Sfondo',
+  'bg-estrellas': 'Stelle',
+  'bg-planetas': 'Pianeti',
+  'bg-galaxia': 'Universo che gira',
+  'ap-palette': 'Tavolozza dei colori',
+  'pal-rosa': 'Rosa',
+  'pal-negro': 'Nero',
+  'pal-rojo': 'Rosso',
+  'pal-morado': 'Viola',
+  'pal-azul': 'Blu',
+  'pal-menta': 'Menta',
+  'pal-atardecer': 'Tramonto',
+  'ap-note': 'Lo sfondo si anima da solo: voi scegliete solo quale.',
+  'ap-icon': 'Icona dell’app',
+  'ap-icon-libro': 'Libro rosa',
+  'ap-icon-manos': 'Stretta di mano',
+  'ap-icon-note': 'Nell’app del telefono cambia l’icona vera; sul web cambia la favicon. Salva per applicare.',
+  'label-font': 'Carattere',
+  'font-cursive': 'Corsivo',
+  'font-serif': 'Classico',
+  'font-hand': 'Manoscritto',
+  'font-sans': 'Moderno',
+  'acct-members': 'Persone in questo libro',
+  'acct-link-title': 'Unisciti al libro del partner',
+  'acct-link-ph': 'CODICE',
+  'acct-link-btn': 'Unisciti',
+  'acct-link-ok': 'Fatto! Ora siete nello stesso libro.',
+  'acct-link-err': 'Quel codice non esiste o il libro è pieno.',
+  'acct-group-invite': 'Invita amici nel libro (gruppo)',
+  'oauth-missing': 'Manca una piattaforma? La sua chiave non è ancora configurata sul server.',
+  'legal-privacy': 'Privacy',
+  'legal-terms': 'Termini',
+  'legal-data': 'Cancella dati',
+  'tab-people': 'Persone',
+  'people-title': 'Chi è in questo libro',
+  'people-you': 'Tu',
+  'people-total': '{n} persone in questo libro',
+  'chat-title': 'Conversazione del libro',
+  'chat-ph': 'Scrivi un messaggio…',
+  'chat-empty': 'Ancora nessun messaggio. Scrivi il primo!',
+  'color-free': 'Colore libero',
+  'font-mono': 'Meccanica',
+  'font-black': 'Robusta',
+  'acct-group-close': 'Chiudi gruppo (nessun altro può entrare)',
+  'acct-backup': 'Scarica copia del libro',
+  'st-zorro': 'Volpe',
+  'st-unicornio': 'Unicorno',
+  'st-dino': 'Dino',
+  'st-pinguino': 'Pinguino',
 }
 
 const DE: Record<Key, string> = {
@@ -696,10 +991,66 @@ const DE: Record<Key, string> = {
   'acct-partner-none': 'Noch ohne verknüpften Schatz',
   'acct-partner-with': 'Dieses Buch zusammen mit {name}',
   'acct-invite': 'Paar-Code',
-  'acct-invite-hint': 'Teile diesen Code: dein Schatz schreibt ihn beim Erstellen des Kontos, dann seht ihr beide dasselbe Buch.',
+  'acct-invite-hint': 'Teile diesen Code: dein Schatz schreibt ihn unter Einstellungen › Unser Konto (nachdem er seins erstellt hat), dann seht ihr beide dasselbe Buch.',
   'acct-invite-new': 'Anderen Code erzeugen',
   'acct-copied': 'Code kopiert!',
   'logout': 'Abmelden',
+  'tab-book': 'Buch',
+  'tab-games': 'Spiele',
+  'tab-settings': 'Einstellungen',
+  'coins-earned': '+{n} Münzen',
+  'bought-toast': 'Sticker gekauft! Er ist jetzt in deiner Sticker-Liste.',
+  'link-banner': 'Ihr habt beide ein Konto: verbindet euch, um dasselbe Buch zu sehen',
+  'ap-title': 'Aussehen',
+  'ap-bg': 'Hintergrund',
+  'bg-estrellas': 'Sterne',
+  'bg-planetas': 'Planeten',
+  'bg-galaxia': 'Drehendes Universum',
+  'ap-palette': 'Farbpalette',
+  'pal-rosa': 'Rosa',
+  'pal-negro': 'Schwarz',
+  'pal-rojo': 'Rot',
+  'pal-morado': 'Lila',
+  'pal-azul': 'Blau',
+  'pal-menta': 'Mint',
+  'pal-atardecer': 'Abendrot',
+  'ap-note': 'Der Hintergrund bewegt sich von allein: ihr wählt nur aus, welchen.',
+  'ap-icon': 'App-Symbol',
+  'ap-icon-libro': 'Rosa Buch',
+  'ap-icon-manos': 'Händedruck',
+  'ap-icon-note': 'In der installierten Handy-App ändert sich das echte Symbol; im Web das Favicon. Speichern zum Anwenden.',
+  'label-font': 'Schrift',
+  'font-cursive': 'Schreibschrift',
+  'font-serif': 'Klassisch',
+  'font-hand': 'Handschrift',
+  'font-sans': 'Modern',
+  'acct-members': 'Personen in diesem Buch',
+  'acct-link-title': 'Dem Buch meines Partners beitreten',
+  'acct-link-ph': 'CODE',
+  'acct-link-btn': 'Beitreten',
+  'acct-link-ok': 'Fertig! Ihr seid jetzt im selben Buch.',
+  'acct-link-err': 'Dieser Code existiert nicht oder das Buch ist voll.',
+  'acct-group-invite': 'Freunde ins Buch einladen (Gruppe)',
+  'oauth-missing': 'Fehlt eine Plattform? Ihr Schlüssel ist auf dem Server noch nicht konfiguriert.',
+  'legal-privacy': 'Datenschutz',
+  'legal-terms': 'Nutzungsbedingungen',
+  'legal-data': 'Daten löschen',
+  'tab-people': 'Personen',
+  'people-title': 'Wer ist in diesem Buch',
+  'people-you': 'Du',
+  'people-total': '{n} Personen in diesem Buch',
+  'chat-title': 'Buch-Chat',
+  'chat-ph': 'Schreibe eine Nachricht…',
+  'chat-empty': 'Noch keine Nachrichten. Schreib die erste!',
+  'color-free': 'Freie Farbe',
+  'font-mono': 'Schreibmaschine',
+  'font-black': 'Dicke Schrift',
+  'acct-group-close': 'Gruppe schließen (keiner kommt mehr rein)',
+  'acct-backup': 'Buch-Kopie herunterladen',
+  'st-zorro': 'Fuchs',
+  'st-unicornio': 'Einhorn',
+  'st-dino': 'Dino',
+  'st-pinguino': 'Pinguin',
 }
 
 const TEXTOS: Record<Lang, Record<Key, string>> = { es: ES, en: EN, pt: PT, fr: FR, it: IT, de: DE }
@@ -875,6 +1226,229 @@ function sparkle(fill: string) {
   )
 }
 
+/* ---------- Mascotas originales (sin copyright) ----------
+   Caritas planas y tiernas dibujadas con SVG, para la tienda de stickers. */
+function mascota(node: ReactNode): { label: Key; node: ReactNode } {
+  return { label: 'type-sticker', node }
+}
+
+const FACE_STROKE = '#2d1b2e'
+
+function gatoSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M15 24 L11 8 L27 16 Z" fill="#9b8aa0" />
+      <path d="M49 24 L53 8 L37 16 Z" fill="#9b8aa0" />
+      <circle cx="32" cy="37" r="20" fill="#b3a1c2" />
+      <circle cx="25" cy="34" r="2.7" fill={FACE_STROKE} />
+      <circle cx="39" cy="34" r="2.7" fill={FACE_STROKE} />
+      <path d="M31 37 h2 l-1 2.4 Z" fill="#ff7fa8" />
+      <path d="M28 43 Q32 46.5 36 43" stroke={FACE_STROKE} strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ranaSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <circle cx="22" cy="18" r="8" fill="#5cc98a" />
+      <circle cx="42" cy="18" r="8" fill="#5cc98a" />
+      <circle cx="22" cy="18" r="3.2" fill={FACE_STROKE} />
+      <circle cx="42" cy="18" r="3.2" fill={FACE_STROKE} />
+      <circle cx="32" cy="40" r="20" fill="#7fe0a5" />
+      <circle cx="25" cy="37" r="2.7" fill={FACE_STROKE} />
+      <circle cx="39" cy="37" r="2.7" fill={FACE_STROKE} />
+      <path d="M25 45 Q32 50 39 45" stroke={FACE_STROKE} strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function patoSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <circle cx="32" cy="36" r="20" fill="#ffd94f" />
+      <ellipse cx="40" cy="42" rx="9" ry="5" fill="#ff9d3b" />
+      <circle cx="25" cy="31" r="2.7" fill={FACE_STROKE} />
+      <circle cx="37" cy="31" r="2.7" fill={FACE_STROKE} />
+      <path d="M22 20 Q27 15 31 20" stroke="#e6b32c" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function conejoSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <ellipse cx="24" cy="14" rx="5.5" ry="12" fill="#f6eef2" />
+      <ellipse cx="40" cy="14" rx="5.5" ry="12" fill="#f6eef2" />
+      <ellipse cx="24" cy="15" rx="2.6" ry="8" fill="#ff9fbf" />
+      <ellipse cx="40" cy="15" rx="2.6" ry="8" fill="#ff9fbf" />
+      <circle cx="32" cy="38" r="19" fill="#f6eef2" />
+      <circle cx="25" cy="35" r="2.7" fill={FACE_STROKE} />
+      <circle cx="39" cy="35" r="2.7" fill={FACE_STROKE} />
+      <path d="M29 45 Q32 48.5 35 45" stroke={FACE_STROKE} strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function osoSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <circle cx="17" cy="18" r="8" fill="#a9744f" />
+      <circle cx="47" cy="18" r="8" fill="#a9744f" />
+      <circle cx="17" cy="18" r="4" fill="#d9a877" />
+      <circle cx="47" cy="18" r="4" fill="#d9a877" />
+      <circle cx="32" cy="38" r="20" fill="#c78d5f" />
+      <circle cx="25" cy="34" r="2.7" fill={FACE_STROKE} />
+      <circle cx="39" cy="34" r="2.7" fill={FACE_STROKE} />
+      <ellipse cx="32" cy="44" rx="6.5" ry="5" fill="#a9744f" />
+    </svg>
+  )
+}
+
+function cerdoSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M14 24 Q11 13 20 17" stroke="#f3a7bb" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <circle cx="32" cy="37" r="20" fill="#ffb3c8" />
+      <circle cx="25" cy="33" r="2.7" fill={FACE_STROKE} />
+      <circle cx="39" cy="33" r="2.7" fill={FACE_STROKE} />
+      <ellipse cx="32" cy="43" rx="8" ry="5.6" fill="#e88aa8" />
+      <circle cx="29" cy="43" r="1.6" fill={FACE_STROKE} />
+      <circle cx="35" cy="43" r="1.6" fill={FACE_STROKE} />
+    </svg>
+  )
+}
+
+function pandaSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <circle cx="17" cy="17" r="8.5" fill="#2b2b31" />
+      <circle cx="47" cy="17" r="8.5" fill="#2b2b31" />
+      <circle cx="32" cy="37" r="20" fill="#f7f5f2" />
+      <ellipse cx="24" cy="33" rx="6" ry="7" fill="#2b2b31" transform="rotate(-12 24 33)" />
+      <ellipse cx="40" cy="33" rx="6" ry="7" fill="#2b2b31" transform="rotate(12 40 33)" />
+      <circle cx="24.5" cy="34" r="2.2" fill="#fff" />
+      <circle cx="39.5" cy="34" r="2.2" fill="#fff" />
+      <ellipse cx="32" cy="44" rx="5.5" ry="4.4" fill="#2b2b31" />
+    </svg>
+  )
+}
+
+function koalaSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <circle cx="13" cy="24" r="10" fill="#8fa0a8" />
+      <circle cx="51" cy="24" r="10" fill="#8fa0a8" />
+      <circle cx="13" cy="24" r="5" fill="#d8b8c8" />
+      <circle cx="51" cy="24" r="5" fill="#d8b8c8" />
+      <circle cx="32" cy="37" r="18" fill="#a7b6bd" />
+      <ellipse cx="24" cy="32" rx="5.5" ry="6" fill="#2d1b2e" />
+      <ellipse cx="40" cy="32" rx="5.5" ry="6" fill="#2d1b2e" />
+      <ellipse cx="32" cy="43" rx="6" ry="4.8" fill="#3a2533" />
+    </svg>
+  )
+}
+
+function fantasmaSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M32 8 a17 17 0 0 1 17 17 v22 q-4.5 -4 -8.5 0 q-4 -4 -8.5 0 q-4.5 -4 -8.5 0 q-4.2 -4 -8.5 0 v-22 a17 17 0 0 1 17 -17 Z" fill="#f3eff6" />
+      <circle cx="26" cy="28" r="3" fill={FACE_STROKE} />
+      <circle cx="38" cy="28" r="3" fill={FACE_STROKE} />
+      <ellipse cx="32" cy="36" rx="4" ry="3" fill="#ff9fbf" />
+    </svg>
+  )
+}
+
+function robotSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M32 6 v6" stroke="#9aa7d0" strokeWidth="2.6" />
+      <circle cx="32" cy="6" r="3" fill="#ff6f9d" />
+      <rect x="12" y="14" width="40" height="34" rx="8" fill="#b9c2e0" />
+      <rect x="18" y="22" width="28" height="12" rx="6" fill="#20263e" />
+      <circle cx="26" cy="28" r="3.2" fill="#7fe0ff" />
+      <circle cx="38" cy="28" r="3.2" fill="#7fe0ff" />
+      <path d="M25 40 h14" stroke="#20263e" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ovniSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M18 34 a14 9 0 0 1 28 0 Z" fill="#bfe3ff" />
+      <ellipse cx="32" cy="36" rx="24" ry="8" fill="#c6d2ec" />
+      <ellipse cx="32" cy="39" rx="24" ry="8" fill="#a9b6d8" />
+      <circle cx="16" cy="37" r="2.2" fill="#ffd166" />
+      <circle cx="27" cy="40" r="2.2" fill="#ffd166" />
+      <circle cx="38" cy="40" r="2.2" fill="#ffd166" />
+      <circle cx="48" cy="37" r="2.2" fill="#ffd166" />
+      <path d="M24 48 L20 60 M40 48 L44 60 M32 49 v12" stroke="#ffe9a8" strokeWidth="2.4" strokeLinecap="round" opacity="0.8" />
+    </svg>
+  )
+}
+
+/* Mascotas nuevas (también sin copyright) */
+function zorroSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M14 26 L10 9 L27 18 Z" fill="#e8743b" />
+      <path d="M50 26 L54 9 L37 18 Z" fill="#e8743b" />
+      <path d="M16 24 L13 13 L24 19 Z" fill="#f6eef2" />
+      <path d="M48 24 L51 13 L40 19 Z" fill="#f6eef2" />
+      <circle cx="32" cy="38" r="20" fill="#f08a4b" />
+      <path d="M32 38 Q26 38 26 44 Q26 49 32 49 Q38 49 38 44 Q38 38 32 38 Z" fill="#f6eef2" />
+      <circle cx="25" cy="34" r="2.7" fill={FACE_STROKE} />
+      <circle cx="39" cy="34" r="2.7" fill={FACE_STROKE} />
+      <circle cx="32" cy="43" r="2" fill={FACE_STROKE} />
+    </svg>
+  )
+}
+
+function unicornioSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M32 8 L36 22 L28 22 Z" fill="#ffd166" />
+      <circle cx="32" cy="38" r="20" fill="#f6f0fa" />
+      <path d="M14 26 Q10 18 18 16" stroke="#d8b8e8" strokeWidth="5" fill="none" strokeLinecap="round" />
+      <circle cx="25" cy="34" r="2.7" fill={FACE_STROKE} />
+      <circle cx="39" cy="34" r="2.7" fill={FACE_STROKE} />
+      <circle cx="27.5" cy="41" r="2.2" fill="#ff9fbf" />
+      <circle cx="36.5" cy="41" r="2.2" fill="#ff9fbf" />
+      <path d="M30 46 Q32 48 34 46" stroke={FACE_STROKE} strokeWidth="1.8" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function dinoSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <path d="M20 30 Q14 24 16 14" stroke="#3aa864" strokeWidth="5" fill="none" strokeLinecap="round" />
+      <circle cx="32" cy="40" r="19" fill="#5cc98a" />
+      <path d="M40 26 Q50 22 52 28 Q54 33 46 33" fill="#3aa864" />
+      <path d="M22 22 L26 27 L18 28 Z" fill="#3aa864" />
+      <path d="M30 18 L34 23 L26 24 Z" fill="#3aa864" />
+      <circle cx="27" cy="36" r="2.7" fill={FACE_STROKE} />
+      <circle cx="37" cy="36" r="2.7" fill={FACE_STROKE} />
+      <path d="M28 44 Q32 47 36 44" stroke={FACE_STROKE} strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function pinguinoSvg() {
+  return (
+    <svg viewBox="0 0 64 64">
+      <ellipse cx="32" cy="38" rx="17" ry="20" fill="#2b2b31" />
+      <ellipse cx="32" cy="42" rx="11" ry="14" fill="#f7f5f2" />
+      <circle cx="26" cy="30" r="2.7" fill={FACE_STROKE} />
+      <circle cx="38" cy="30" r="2.7" fill={FACE_STROKE} />
+      <path d="M28 34 L36 34 L32 40 Z" fill="#ff9d3b" />
+      <path d="M22 50 L18 58 M42 50 L46 58" stroke="#ff9d3b" strokeWidth="3.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 const STICKERS: Record<string, { label: Key; node: React.ReactNode }> = {
   'heart-pink': { label: 'st-heart-pink', node: heart('#ff4f8b') },
   'heart-deep': { label: 'st-heart-deep', node: heart('#c22b62') },
@@ -886,6 +1460,22 @@ const STICKERS: Record<string, { label: Key; node: React.ReactNode }> = {
   'star-gold': { label: 'st-star-gold', node: star('#ffd166') },
   'sparkle-pink': { label: 'st-sparkle-pink', node: sparkle('#ff87b0') },
   'sparkle-gold': { label: 'st-sparkle-gold', node: sparkle('#ffd166') },
+  /* Mascotas originales (sin copyright) — se compran en la tienda con monedas */
+  gato: mascota(gatoSvg()),
+  rana: mascota(ranaSvg()),
+  pato: mascota(patoSvg()),
+  conejo: mascota(conejoSvg()),
+  oso: mascota(osoSvg()),
+  cerdo: mascota(cerdoSvg()),
+  panda: mascota(pandaSvg()),
+  koala: mascota(koalaSvg()),
+  fantasma: mascota(fantasmaSvg()),
+  robot: mascota(robotSvg()),
+  ovni: mascota(ovniSvg()),
+  zorro: mascota(zorroSvg()),
+  unicornio: mascota(unicornioSvg()),
+  dino: mascota(dinoSvg()),
+  pinguino: mascota(pinguinoSvg()),
 }
 
 function StickerArt({ id }: { id: string }) {
@@ -893,14 +1483,97 @@ function StickerArt({ id }: { id: string }) {
   return <div className="sticker-art">{s.node}</div>
 }
 
-function StickerGrid({ onPick }: { onPick: (id: string) => void }) {
+/* Mascotas de la tienda: id = precio (el mismo catálogo que guarda el servidor) */
+const MASCOT_COST: Record<string, number> = {
+  gato: 120, rana: 120, pato: 120,
+  conejo: 180, oso: 180, cerdo: 180,
+  panda: 250, koala: 250,
+  fantasma: 300, robot: 300, ovni: 400,
+  zorro: 250, unicornio: 400, dino: 300, pinguino: 180,
+}
+const MASCOT_IDS = Object.keys(MASCOT_COST)
+const SHOP_ITEMS: ShopItem[] = Object.entries(MASCOT_COST).map(([id, cost]) => ({ id, cost, stickerId: id }))
+
+/* Paletas y fondos que ofrece Ajustes (los colores reales viven en el CSS,
+   para que cambiar de paleta sea instantáneo y sin recargar) */
+const PAL_CHOICES: [string, string, string][] = [
+  ['rosa', '#ff4f8b', '#ff87b0'],
+  ['negro', '#9a9aa8', '#26262c'],
+  ['rojo', '#e23b3b', '#ff8a5a'],
+  ['morado', '#8b5cf6', '#d46fd4'],
+  ['azul', '#3b82f6', '#67d4ff'],
+  ['menta', '#34c98e', '#a9f0d4'],
+  ['atardecer', '#ff9d3b', '#ff5f6d'],
+]
+const BG_CHOICES: [string, Key, string][] = [
+  ['estrellas', 'bg-estrellas', 'bg-chip-stars'],
+  ['planetas', 'bg-planetas', 'bg-chip-planets'],
+  ['galaxia', 'bg-galaxia', 'bg-chip-galaxy'],
+]
+
+/* ═══════════════════════════════════════════════════════════════════
+   Icono de la app (como WhatsApp: se puede cambiar cuando quieran).
+   Dos diseños: 'libro' (el libro rosa con corazón) y 'manos'
+   (el apretón de manos). En el celular con la app instalada cambia
+   el icono REAL del lanzador (plugin nativo); en la web cambia el
+   favicon y el icono de instalación. Guardado en los ajustes del
+   servidor + localStorage para que la pantalla de carga lo muestre.
+   ═══════════════════════════════════════════════════════════════════ */
+type IconTheme = 'libro' | 'manos'
+
+function iconFile(id: IconTheme, size: 192 | 512 = 192): string {
+  return id === 'manos' ? `/icons/icon-manos-${size}.png` : `/icons/icon-${size}.png`
+}
+
+function localIcon(): IconTheme {
+  try {
+    return localStorage.getItem('nh-icon-theme') === 'manos' ? 'manos' : 'libro'
+  } catch {
+    return 'libro'
+  }
+}
+
+function applyIconTheme(id: IconTheme) {
+  try {
+    localStorage.setItem('nh-icon-theme', id)
+  } catch {}
+  /* En la app nativa (APK/IPA): cambiar el icono REAL del lanzador */
+  const plug = (window as { Capacitor?: { Plugins?: { IconSwitch?: { setIcon?: (o: { name: string }) => void } } } })
+    ?.Capacitor?.Plugins?.IconSwitch
+  if (plug?.setIcon) {
+    try {
+      plug.setIcon({ name: id })
+    } catch {}
+  }
+  /* En la web: favicon, apple-touch y manifest en vivo */
+  try {
+    const small = iconFile(id, 192)
+    const big = iconFile(id, 512)
+    const touch = id === 'manos' ? '/apple-touch-icon-manos.png' : '/apple-touch-icon.png'
+    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((l) => {
+      l.href = l.getAttribute('sizes') === '512x512' ? big : small
+    })
+    document.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-icon"]').forEach((l) => {
+      l.href = touch
+    })
+    document.querySelectorAll<HTMLLinkElement>('link[rel="manifest"]').forEach((l) => {
+      l.href = id === 'manos' ? '/manifest-manos.json' : '/manifest.json'
+    })
+  } catch {}
+}
+
+function StickerGrid({ onPick, owned }: { onPick: (id: string) => void; owned?: string[] }) {
   return (
     <div className="sticker-grid">
-      {Object.entries(STICKERS).map(([id, s]) => (
-        <button key={id} type="button" title={t(s.label)} onClick={() => onPick(id)}>
-          {s.node}
-        </button>
-      ))}
+      {Object.entries(STICKERS).map(([id, s]) => {
+        /* Las mascotas solo aparecen en la lista si ya se compraron */
+        if (MASCOT_IDS.includes(id) && !(owned ?? []).includes(id)) return null
+        return (
+          <button key={id} type="button" title={t(s.label)} onClick={() => onPick(id)}>
+            {s.node}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -1315,6 +1988,8 @@ interface BookProps {
   onOpenTextEditor: (id: number) => void
   onOpenPhoto: (url: string) => void
   onCoverClick: () => void
+  onFlipPage: (dir: 1 | -1) => void
+  singlePage: boolean
 }
 
 /* ---------- Un elemento dentro de la página (texto/foto/sticker/fecha) ---------- */
@@ -1338,13 +2013,15 @@ function EntryView({
   onOpenPhoto: (url: string) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const press = useRef<{ x: number; y: number } | null>(null)
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean; w: number; h: number } | null>(null)
 
   function down(ev: React.PointerEvent) {
     if (ev.button !== 0) return
     if (!editMode) {
-      if (e.type === 'photo') onOpenPhoto(e.content)
-      else onSelect(e.id)
+      /* Fuera del modo edición actuamos al SOLTAR y solo si el dedo no se
+         movió: así un deslizamiento accidental ya no abre fotos de golpe */
+      press.current = { x: ev.clientX, y: ev.clientY }
       return
     }
     ev.stopPropagation()
@@ -1369,7 +2046,28 @@ function EntryView({
     })
   }
 
-  function up() {
+  function up(ev: React.PointerEvent) {
+    if (!editMode && press.current) {
+      const p = press.current
+      press.current = null
+      if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < 10) {
+        if (e.type === 'photo') {
+          /* La foto grande solo se abre si el toque cayó SOBRE la imagen,
+             no sobre el marco blanco de la polaroid: así tocar una esquina
+             "vacía" del marco ya no dispara una foto de golpe. Y se abre con
+             un pequeño respiro para que el «click» que sigue al toque no le
+             llegue por encima a la ventana grande y la cierre de inmediato. */
+          const el = ev.target as HTMLElement | null
+          if (el && el.tagName === 'IMG') {
+            window.setTimeout(() => onOpenPhoto(e.content), 250)
+          }
+        } else {
+          onSelect(e.id)
+        }
+      }
+      return
+    }
+    press.current = null
     const d = drag.current
     drag.current = null
     if (!d) return
@@ -1395,7 +2093,14 @@ function EntryView({
       onPointerMove={move}
       onPointerUp={up}
     >
-      {e.type === 'text' && <div className="entry-text">{e.content}</div>}
+      {e.type === 'text' && (
+        <div
+          className={`entry-text ${e.font && e.font !== 'cursive' ? `ef-${e.font}` : ''}`}
+          style={e.color && e.color.startsWith('#') ? { color: e.color } : undefined}
+        >
+          {e.content}
+        </div>
+      )}
       {e.type === 'photo' && (
         <div className="entry-photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1429,8 +2134,19 @@ function PageFace(props: {
   onPhotoPick: (pageNum: number) => void
   onOpenTextEditor: (id: number) => void
   onOpenPhoto: (url: string) => void
+  onTapPage: (side: 'front' | 'back') => void
 }) {
   const { pageNum, side, pageEntries, editMode, interactive } = props
+  /* Toque en zona vacía de la página (fuera del modo edición) = pasar página,
+     como en un libro de verdad: lado derecho avanza, lado izquierdo retrocede.
+     No se dispara si el toque cayó sobre un elemento (texto/foto/sticker). */
+  function pageTap(ev: React.PointerEvent) {
+    if (editMode || !interactive || !props.onTapPage) return
+    const el = ev.target as HTMLElement | null
+    if (el && el.closest && el.closest('.entry, .add-wrap')) return
+    if (ev.button !== 0) return
+    props.onTapPage(side)
+  }
   return (
     <div
       className={`face ${side}`}
@@ -1438,6 +2154,7 @@ function PageFace(props: {
          no reciben clics: sin esto, Chrome deja "tocar" botones invisibles
          proyectados sobre la página visible */
       style={interactive ? undefined : { pointerEvents: 'none' }}
+      onPointerUp={pageTap}
     >
       {pageEntries.map(e => (
         <EntryView
@@ -1480,8 +2197,15 @@ function PageFace(props: {
 
 /* ---------- El libro ---------- */
 function Book(props: BookProps) {
-  const { settings, entries, f, flipping, editMode } = props
+  const { settings, entries, f, flipping, editMode, singlePage } = props
   const S = settings.totalSheets
+  /* Toque en la página (zona vacía): en modo página única SIEMPRE avanza
+     (la página siguiente vive en la otra mitad del pliego); en modo
+     pliego, cara frontal = avanzar y trasera = retroceder */
+  const tapPage = (side: 'front' | 'back') => {
+    if (flipping) return
+    props.onFlipPage(singlePage ? 1 : side === 'front' ? 1 : -1)
+  }
   const sheets: number[] = []
   for (let k = 0; k <= S; k++) sheets.push(k) // k = 0 es la portada
 
@@ -1490,6 +2214,14 @@ function Book(props: BookProps) {
     typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ).current
+
+  /* En iPhone/iPad (WebKit) el volteo flexible (franjas curvas) se ve mal:
+     ahí usamos el volteo rígido, que sí va limpio y parejo. */
+  const iosLike = useRef(
+    typeof window !== 'undefined' &&
+      (/iP(hone|ad|od)/.test(window.navigator.userAgent) ||
+        (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1))
   ).current
 
   /* Sombras proyectadas por la hoja que vuela: la hoja de donde despega
@@ -1536,12 +2268,12 @@ function Book(props: BookProps) {
         const isCover = k === 0
         const flippingNow = flipping !== null && flipping.sheet === k
         // Solo las hojas de contenido se doblan; la portada es rígida (tapa dura)
-        const bending = flippingNow && !isCover && !reduced
+        const bending = flippingNow && !isCover && !reduced && !iosLike
         const frontFace = (
-          <PageFace side="front" pageNum={2 * (k - 1)} interactive={k >= f} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1))} {...props} />
+          <PageFace side="front" pageNum={2 * (k - 1)} interactive={k === f} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1))} onTapPage={tapPage} {...props} />
         )
         const backFace = (
-          <PageFace side="back" pageNum={2 * (k - 1) + 1} interactive={k < f} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1) + 1)} {...props} />
+          <PageFace side="back" pageNum={2 * (k - 1) + 1} interactive={k === f - 1} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1) + 1)} onTapPage={tapPage} {...props} />
         )
         return (
           <div
@@ -1633,7 +2365,6 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
-  const [code, setCode] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -1696,7 +2427,7 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
         body: JSON.stringify(
           mode === 'login'
             ? { username, password }
-            : { username, password, displayName, inviteCode: code.trim() }
+            : { username, password, displayName }
         ),
       })
       if (r.ok) {
@@ -1711,16 +2442,15 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
     }
   }
 
-  /* Si hay un código de pareja escrito, viaja con el botón para que la
-     cuenta nueva entre directo al libro de la pareja */
-  const codeQ = code.trim() ? `?code=${encodeURIComponent(code.trim().toUpperCase())}` : ''
+  /* La unión de parejas/grupos ahora es DESPUÉS de crear las cuentas:
+     dentro de la app, en Ajustes › Nuestra cuenta. Aquí ya no se pide código. */
   const anyProvider = providers && (providers.google || providers.apple || providers.facebook)
 
   return (
     <div className="boot">
       <div className="boot-inner">
         <div className="boot-heart">
-          <Heart />
+          <img src={iconFile(localIcon())} alt="" draggable={false} />
         </div>
         <h2 className="cursive auth-title">{t('auth-welcome')}</h2>
         <p className="auth-sub">{t('auth-sub')}</p>
@@ -1754,21 +2484,10 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
             />
           </label>
           {mode === 'register' && (
-            <>
-              <label className="field">
-                {t('auth-name')}
-                <input value={displayName} onChange={ev => setDisplayName(ev.target.value)} />
-              </label>
-              <label className="field">
-                {t('auth-code')}
-                <input
-                  value={code}
-                  autoCapitalize="characters"
-                  onChange={ev => setCode(ev.target.value.toUpperCase())}
-                  placeholder="ABCD2345"
-                />
-              </label>
-            </>
+            <label className="field">
+              {t('auth-name')}
+              <input value={displayName} onChange={ev => setDisplayName(ev.target.value)} />
+            </label>
           )}
           {err && <p className="auth-err">{err}</p>}
           <button className="btn-primary auth-btn" disabled={busy}>
@@ -1778,23 +2497,29 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
             <div className="oauth-block">
               <div className="oauth-div"><span>{t('auth-or')}</span></div>
               {providers!.google && (
-                <a className="oauth-btn" href={`/api/auth/oauth/google${codeQ}`}>
+                <a className="oauth-btn" href="/api/auth/oauth/google">
                   <GoogleIcon /> {t('auth-continue')} Google
                 </a>
               )}
               {providers!.apple && (
-                <a className="oauth-btn apple" href={`/api/auth/oauth/apple${codeQ}`}>
+                <a className="oauth-btn apple" href="/api/auth/oauth/apple">
                   <AppleIcon /> {t('auth-continue')} Apple
                 </a>
               )}
               {providers!.facebook && (
-                <a className="oauth-btn" href={`/api/auth/oauth/facebook${codeQ}`}>
+                <a className="oauth-btn" href="/api/auth/oauth/facebook">
                   <FacebookIcon /> {t('auth-continue')} Facebook
                 </a>
               )}
             </div>
           )}
+          {providers && !anyProvider && <p className="oauth-missing">{t('oauth-missing')}</p>}
         </form>
+        <div className="legal-links">
+          <a href="/privacidad" target="_blank" rel="noreferrer">{t('legal-privacy')}</a>
+          <a href="/terminos" target="_blank" rel="noreferrer">{t('legal-terms')}</a>
+          <a href="/borrar-datos" target="_blank" rel="noreferrer">{t('legal-data')}</a>
+        </div>
       </div>
     </div>
   )
@@ -1843,14 +2568,52 @@ export default function Home() {
   const [bootKey, setBootKey] = useState(0)
   const [f, setF] = useState(0)
   const [flipping, setFlipping] = useState<FlipState>(null)
+  /* Modo PÁGINA ÚNICA (móvil vertical, ≤640px): en vez del pliego abierto
+     (2 páginas juntas, que en el teléfono se veía chiquito), una sola
+     página llena la pantalla. El libro 3D es el mismo, solo que se
+     desplaza para mostrar la mitad derecha o izquierda según la página.
+     spSide = mitad visible ('R' derecha / 'L' izquierda); panning marca
+     los pasos que solo desplazan la vista (sin voltear hoja). */
+  const [singlePage, setSinglePage] = useState(false)
+  const [spSide, setSpSide] = useState<'L' | 'R'>('R')
+  const [panning, setPanning] = useState(false)
+  const panTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [editMode, setEditMode] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [openAddFor, setOpenAddFor] = useState<{ pageNum: number; x: number; y: number } | null>(null)
-  const [textEdit, setTextEdit] = useState<{ id: number; content: string; size: number; color: string } | null>(null)
+  const [textEdit, setTextEdit] = useState<{ id: number; content: string; size: number; color: string; font: string } | null>(null)
   const [stickerFor, setStickerFor] = useState<number | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsDraft, setSettingsDraft] = useState<{ title: string; name1: string; name2: string; startDate: string } | null>(null)
+  const [settingsDraft, setSettingsDraft] = useState<{ title: string; name1: string; name2: string; startDate: string; palette: string; bgStyle: string; iconTheme: IconTheme } | null>(null)
   const [lightbox, setLightbox] = useState<string | null>(null)
+  /* Monedas, stickers comprados y pestaña activa (libro o juegos) */
+  const [coins, setCoins] = useState(0)
+  const [owned, setOwned] = useState<string[]>([])
+  const [tab, setTab] = useState<'libro' | 'juegos' | 'personas'>('libro')
+  /* Chat del libro (pestaña Personas): mensajes y borrador */
+  const [chatMsgs, setChatMsgs] = useState<{ id: number; name: string; text: string; mine: boolean }[]>([])
+  const [chatText, setChatText] = useState('')
+  const chatScroll = useRef<HTMLDivElement>(null)
+
+  /* ¿Toca modo página única? Pantallas angostas (teléfono en vertical).
+     Con useLayoutEffect se decide ANTES del primer pintado, sin parpadeo. */
+  useLayoutEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)')
+    const upd = () => setSinglePage(mq.matches)
+    upd()
+    mq.addEventListener ? mq.addEventListener('change', upd) : mq.addListener(upd)
+    return () => {
+      mq.removeEventListener ? mq.removeEventListener('change', upd) : mq.removeListener(upd)
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (panTimer.current) clearTimeout(panTimer.current)
+    }
+  }, [])
+  const [linkCode, setLinkCode] = useState('')
+  const [linkMsg, setLinkMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [uploading, setUploading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -2047,6 +2810,7 @@ export default function Home() {
   const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingPage = useRef<number | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const hexRef = useRef<HTMLInputElement>(null)
 
   const S = settings?.totalSheets ?? 3
 
@@ -2061,12 +2825,59 @@ export default function Home() {
          confundir (agregaban o editaban en la página anterior) */
       setOpenAddFor(null)
       setSelectedId(null)
+
+      /* --- Modo página única (móvil): la vista alterna entre la mitad
+         derecha e izquierda del pliego. Pasos alternos voltean la hoja
+         (la mitad se agotó) y solo desplazan la cámara (la siguiente
+         página ya está en la otra mitad, como un libro de verdad). --- */
+      if (singlePage) {
+        if (dir === 1) {
+          if (f === 0) {
+            /* Abrir la portada: la página 0 queda a la derecha */
+            setFlipping({ sheet: 0, dir: 1 })
+            setF(1)
+          } else if (spSide === 'R') {
+            if (f > S) return
+            /* La mitad derecha se agotó: voltear la hoja y mirar a la izquierda */
+            setFlipping({ sheet: f, dir: 1 })
+            setF(v => v + 1)
+            setSpSide('L')
+          } else {
+            /* Solo desplazar a la página derecha (mismo pliego, sin voltear) */
+            setSpSide('R')
+            setPanning(true)
+            if (panTimer.current) clearTimeout(panTimer.current)
+            panTimer.current = setTimeout(() => setPanning(false), 900)
+          }
+        } else {
+          if (spSide === 'L') {
+            if (f === 1) {
+              /* Cerrar el libro */
+              setFlipping({ sheet: 0, dir: -1 })
+              setF(0)
+            } else {
+              setFlipping({ sheet: f - 1, dir: -1 })
+              setF(v => v - 1)
+              setSpSide('R')
+            }
+          } else {
+            setSpSide('L')
+            setPanning(true)
+            if (panTimer.current) clearTimeout(panTimer.current)
+            panTimer.current = setTimeout(() => setPanning(false), 900)
+          }
+        }
+        if (flipTimer.current) clearTimeout(flipTimer.current)
+        flipTimer.current = setTimeout(() => setFlipping(null), flipDuration())
+        return
+      }
+
       setFlipping({ sheet: dir === 1 ? f : f - 1, dir })
       setF(v => v + dir)
       if (flipTimer.current) clearTimeout(flipTimer.current)
       flipTimer.current = setTimeout(() => setFlipping(null), flipDuration())
     },
-    [f, flipping, S]
+    [f, flipping, S, singlePage, spSide]
   )
 
   useEffect(() => {
@@ -2094,10 +2905,13 @@ export default function Home() {
         }
         const d = await r.json()
         setSettings(d.settings)
+        applyIconTheme(d.settings?.iconTheme === 'manos' ? 'manos' : 'libro')
         entriesRef.current = d.entries
         setEntries(d.entries)
         setEditLocked(Boolean(d.editLocked))
         setMe(d.me ?? null)
+        setCoins(Number(d.me?.coins) || 0)
+        setOwned(Array.isArray(d.me?.owned) ? d.me.owned : [])
         setNeedAuth(false)
       })
       .catch(() => setError(true))
@@ -2178,7 +2992,7 @@ export default function Home() {
     const e: PageEntry = await r.json()
     updateEntries(v => [...v, e])
     setSelectedId(e.id)
-    if (type === 'text') setTextEdit({ id: e.id, content: e.content, size: e.size, color: e.color })
+    if (type === 'text') setTextEdit({ id: e.id, content: e.content, size: e.size, color: e.color, font: '' })
   }
 
   async function pickSticker(id: string) {
@@ -2238,17 +3052,17 @@ export default function Home() {
   function openTextEditor(id: number) {
     const e = entriesRef.current.find(x => x.id === id)
     if (!e) return
-    setTextEdit({ id, content: e.content, size: e.size, color: e.color })
+    setTextEdit({ id, content: e.content, size: e.size, color: e.color, font: e.font ?? '' })
   }
 
   async function saveTextEdit() {
     if (!textEdit) return
-    const { id, content, size, color } = textEdit
-    patchLocal(id, { content, size, color })
+    const { id, content, size, color, font } = textEdit
+    patchLocal(id, { content, size, color, font })
     await apiFetch(`/api/entries/${id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ content, size, color }),
+      body: JSON.stringify({ content, size, color, font }),
     })
     setTextEdit(null)
   }
@@ -2275,6 +3089,9 @@ export default function Home() {
       name1: settings.name1,
       name2: settings.name2,
       startDate: typeof settings.startDate === 'string' ? settings.startDate.slice(0, 10) : '',
+      palette: settings.palette || 'rosa',
+      bgStyle: settings.bgStyle || 'estrellas',
+      iconTheme: settings.iconTheme === 'manos' ? 'manos' : 'libro',
     })
     setSettingsOpen(true)
   }
@@ -2288,6 +3105,7 @@ export default function Home() {
     })
     const s: Settings = await r.json()
     setSettings(s)
+    applyIconTheme(s.iconTheme === 'manos' ? 'manos' : 'libro')
     setSettingsOpen(false)
   }
 
@@ -2297,6 +3115,128 @@ export default function Home() {
     if (!r.ok) return
     const j = await r.json()
     setMe(m => (m ? { ...m, inviteCode: typeof j.inviteCode === 'string' ? j.inviteCode : null } : m))
+  }
+
+  /* Cerrar el grupo: el código deja de funcionar y desaparece de la app */
+  async function closeGroup() {
+    const r = await apiFetch('/api/auth/group-close', { method: 'POST' })
+    if (!r.ok) return
+    setMe(m => (m ? { ...m, inviteCode: null } : m))
+    showToast(t('acct-link-ok'))
+  }
+
+  /* ---- Chat del libro ----
+     Mientras la pestaña Personas esté abierta, pregunta cada 4 s si hay
+     mensajes nuevos. Enviar no necesita palabra secreta: es solo conversar. */
+  async function loadChat() {
+    try {
+      const r = await apiFetch('/api/chat')
+      if (!r.ok) return
+      const j = await r.json()
+      if (Array.isArray(j.messages)) {
+        setChatMsgs(
+          j.messages.map((m: { id: number; name: string; text: string; mine: boolean }) => ({
+            id: m.id,
+            name: m.name,
+            text: m.text,
+            mine: Boolean(m.mine),
+          }))
+        )
+      }
+    } catch {
+      /* sin conexión: se reintenta en el siguiente ciclo */
+    }
+  }
+
+  async function sendChat() {
+    const text = chatText.trim()
+    if (!text) return
+    setChatText('')
+    try {
+      const r = await apiFetch('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      if (r.ok) await loadChat()
+    } catch {
+      /* el mensaje se pierde si no hay red; no rompe la app */
+    }
+  }
+
+  useEffect(() => {
+    if (tab !== 'personas') return
+    loadChat()
+    const iv = setInterval(loadChat, 4000)
+    return () => clearInterval(iv)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, bootKey])
+
+  useEffect(() => {
+    const el = chatScroll.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [chatMsgs])
+
+  /* Ganar monedas al terminar un minijuego (el servidor calcula y guarda) */
+  async function earnCoins(game: GameId, score: number) {
+    try {
+      const r = await apiFetch('/api/games/score', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ game, score }),
+      })
+      if (!r.ok) return
+      const j = await r.json()
+      if (typeof j?.total === 'number') setCoins(j.total)
+      if (typeof j?.coins === 'number' && j.coins > 0) showToast(t('coins-earned', { n: j.coins }))
+    } catch {
+      /* sin conexión: el puntaje se pierde pero la app sigue */
+    }
+  }
+
+  /* Comprar un sticker de la tienda con monedas. Devuelve true si quedó */
+  async function buyItem(itemId: string): Promise<boolean> {
+    try {
+      const r = await apiFetch('/api/shop/buy', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ itemId }),
+      })
+      if (!r.ok) return false
+      const j = await r.json()
+      if (typeof j?.total === 'number') setCoins(j.total)
+      setOwned(o => (o.includes(itemId) ? o : [...o, itemId]))
+      if (!j?.already) showToast(t('bought-toast'))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /* Unirse al libro de la pareja con su código (ahora es DESPUÉS de
+     registrarse, no en el registro) */
+  async function doLink() {
+    const code = linkCode.trim().toUpperCase()
+    if (!code) return
+    try {
+      const r = await apiFetch('/api/auth/link', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+      })
+      const j = await r.json().catch(() => null)
+      if (r.ok && j?.ok) {
+        setLinkMsg({ ok: true, text: t('acct-link-ok') })
+        setLinkCode('')
+        showToast(t('acct-link-ok'))
+        setSettingsOpen(false)
+        setBootKey(k => k + 1) // recarga el libro ya unido
+      } else {
+        setLinkMsg({ ok: false, text: t('acct-link-err') })
+      }
+    } catch {
+      setLinkMsg({ ok: false, text: t('acct-link-err') })
+    }
   }
 
   async function doLogout() {
@@ -2334,7 +3274,7 @@ export default function Home() {
       <div className="boot">
         <div className="boot-inner">
           <div className="boot-heart">
-            <Heart />
+            <img src={iconFile(localIcon())} alt="" draggable={false} />
           </div>
           <p className="cursive">{t('boot-title')}</p>
           <p className="err">{t('boot-body')}</p>
@@ -2351,7 +3291,7 @@ export default function Home() {
       <div className="boot">
         <div className="boot-inner">
           <div className="boot-heart">
-            <Heart />
+            <img src={iconFile(localIcon())} alt="" draggable={false} />
           </div>
           <p className="cursive">{t('boot-loading')}</p>
         </div>
@@ -2363,8 +3303,29 @@ export default function Home() {
   const selected = entries.find(e => e.id === selectedId) ?? null
 
   return (
-    <div className="app-root">
+    <div className="app-root" data-pal={settings.palette || 'rosa'}>
       <SpaceBackground />
+
+      {/* Fondos extra: planetas flotando o el universo girando (elegidos en Ajustes).
+          El movimiento es CSS puro: nadie tiene que crear las animaciones a mano. */}
+      {settings.bgStyle && settings.bgStyle !== 'estrellas' && (
+        <div className={`bg-extra bg-${settings.bgStyle}`} aria-hidden>
+          {settings.bgStyle === 'planetas' ? (
+            <>
+              <span className="planet p1" />
+              <span className="planet p2" />
+              <span className="planet p3" />
+              <span className="planet p4" />
+            </>
+          ) : (
+            <>
+              <span className="galaxy-core" />
+              <span className="galaxy-spiral s1" />
+              <span className="galaxy-spiral s2" />
+            </>
+          )}
+        </div>
+      )}
 
       {/* Botón del idioma (globo): visible siempre, también con el libro cerrado */}
       <div className="lang-wrap">
@@ -2419,13 +3380,22 @@ export default function Home() {
         {editMode && <div className="edit-banner">{t('edit-banner')}</div>}
       </header>
 
-      <main className="stage">
+      {/* Aviso para conectar a la pareja DESPUÉS de que ambos crearon cuenta */}
+      {me && !me.partner && (
+        <div className="link-banner">
+          <span>{t('link-banner')}</span>
+          <button onClick={() => { setLinkMsg(null); setSettingsOpen(true) }}>{t('acct-link-btn')}</button>
+        </div>
+      )}
+
+      {tab === 'libro' ? (
+        <main className="stage">
         {/* Envoltura del vaivén: la animación vive FUERA del mundo 3D.
           En el iPad (Safari) una animación de transform sobre la cadena
           preserve-3d aplasta el orden de profundidad y las letras de las
           páginas escondidas se "saltan" encima de la página visible. */}
         <div className="scene-float">
-        <div className={`scene ${f === 0 ? 'scene-closed' : ''}`}>
+        <div className={`scene ${singlePage ? (spSide === 'L' ? 'scene-sp-l' : 'scene-sp-r') : f === 0 ? 'scene-closed' : ''} ${panning ? 'scene-pan' : ''}`}>
           <div className="book-glow" aria-hidden />
           <div className="book-float">
             <Book
@@ -2445,15 +3415,17 @@ export default function Home() {
               onOpenTextEditor={openTextEditor}
               onOpenPhoto={setLightbox}
               onCoverClick={() => flipTo(1)}
+              onFlipPage={flipTo}
+              singlePage={singlePage}
             />
           </div>
           <div className="book-shadow" aria-hidden />
         </div>
         </div>
-        {f > 0 && (
-          <>
-            <button
-              className={`flip-zone left ${f === 0 || flipping ? 'off' : ''}`}
+      {tab === 'libro' && f > 0 && (
+        <>
+          <button
+            className={`flip-zone left ${f === 0 || flipping ? 'off' : ''}`}
               onClick={() => flipTo(-1)}
               aria-label={t('prev-page')}
             >
@@ -2468,11 +3440,105 @@ export default function Home() {
             </button>
           </>
         )}
-      </main>
+        </main>
+      ) : tab === 'juegos' ? (
+        <main className="games-stage">
+          <GamesHub lang={lang} coins={coins} owned={owned} shopItems={SHOP_ITEMS} onEarn={earnCoins} onBuy={buyItem} />
+        </main>
+      ) : (
+        <main className="people-stage">
+          <div className="people-card">
+            <h3 className="cursive">{t('people-title')}</h3>
+            {(me?.members ?? []).map((n, i) => (
+              <div className="member-row" key={i}>
+                <span className="m-avatar">{n.slice(0, 1).toUpperCase()}</span>
+                <span className="m-name">{n}</span>
+                {me && n === me.displayName && <span className="m-you">{t('people-you')}</span>}
+              </div>
+            ))}
+            <p className="people-total">{t('people-total', { n: (me?.members ?? []).length })}</p>
+          </div>
+          <div className="people-card chat-box">
+            <h3 className="cursive">{t('chat-title')}</h3>
+            <div className="chat-msgs" ref={chatScroll}>
+              {chatMsgs.length === 0 ? (
+                <p className="chat-empty">{t('chat-empty')}</p>
+              ) : (
+                chatMsgs.map(m => (
+                  <div key={m.id} className={`chat-msg ${m.mine ? 'mine' : ''}`}>
+                    <span className="cm-name">{m.name}</span>
+                    <span className="cm-text">{m.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="chat-input-row">
+              <input
+                value={chatText}
+                placeholder={t('chat-ph')}
+                maxLength={500}
+                onChange={ev => setChatText(ev.target.value)}
+                onKeyDown={ev => {
+                  if (ev.key === 'Enter' && !ev.shiftKey) {
+                    ev.preventDefault()
+                    sendChat()
+                  }
+                }}
+              />
+              <button className="chat-send" disabled={!chatText.trim()} onClick={sendChat} title={t('chat-title')} aria-label={t('chat-title')}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 2L11 13" />
+                  <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </main>
+      )}
 
-      {f === 0 && !flipping && <div className="open-hint cursive">{t('open-hint')}</div>}
+      {/* Barra inferior con secciones, como las apps: Libro · Juegos · Ajustes */}
+      {!editMode && (
+        <nav className="tabbar" aria-label="Secciones">
+          <button className={tab === 'libro' ? 'on' : ''} onClick={() => setTab('libro')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 5h6a4 4 0 0 1 4 4v11a3.5 3.5 0 0 0-3.5-3H2z" />
+              <path d="M22 5h-6a4 4 0 0 0-4 4" />
+              <path d="M22 5v12l-6 0" />
+            </svg>
+            <span>{t('tab-book')}</span>
+          </button>
+          <button className={tab === 'juegos' ? 'on' : ''} onClick={() => setTab('juegos')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2.5" y="7.5" width="19" height="10" rx="5" />
+              <path d="M8 11v3M6.5 12.5h3" />
+              <circle cx="15.5" cy="12" r="1.1" fill="currentColor" stroke="none" />
+              <circle cx="17.8" cy="14" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+            <span>{t('tab-games')}</span>
+          </button>
+          <button className={tab === 'personas' ? 'on' : ''} onClick={() => setTab('personas')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="9" cy="8" r="3.4" />
+              <path d="M2.8 20c.6-3.6 3.1-5.6 6.2-5.6s5.6 2 6.2 5.6" />
+              <circle cx="17.4" cy="9.4" r="2.6" />
+              <path d="M15.6 14.9c2.9-.3 5.3 1.3 5.9 4.4" />
+            </svg>
+            <span>{t('tab-people')}</span>
+          </button>
+          <button onClick={() => guardAndDo('settings')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19" />
+            </svg>
+            <span>{t('tab-settings')}</span>
+          </button>
+        </nav>
+      )}
 
-      {f > 0 && (
+      {tab === 'libro' && f === 0 && !flipping && <div className="open-hint cursive">{t('open-hint')}</div>
+      }
+
+      {tab === 'libro' && f > 0 && (
         <footer className="hud hud-bottom">
           <button className="tb-btn" disabled={f === 0 || !!flipping} onClick={() => flipTo(-1)} title={t('t-prev')}>
             <ChevronLeft />
@@ -2620,6 +3686,45 @@ export default function Home() {
                   {t(key as Key)}
                 </button>
               ))}
+              {/* Color libre: el que ustedes quieran (rueda de color del móvil/PC) */}
+              <button
+                type="button"
+                className={`style-chip has-hex ${textEdit.color.startsWith('#') ? 'on' : ''}`}
+                style={{ ['--hex' as string]: textEdit.color.startsWith('#') ? textEdit.color : '#ffffff' }}
+                onClick={() => (hexRef.current as HTMLInputElement | null)?.click()}
+              >
+                {t('color-free')}
+                <input
+                  ref={hexRef}
+                  type="color"
+                  value={textEdit.color.startsWith('#') ? textEdit.color : '#ff4f8b'}
+                  onChange={ev => setTextEdit({ ...textEdit, color: ev.target.value })}
+                  style={{ position: 'absolute', inset: 0, opacity: 0, pointerEvents: 'none' }}
+                />
+              </button>
+            </div>
+            {/* Tipo de letra: 6 estilos para los textos de las páginas */}
+            <label className="sel-label" style={{ marginTop: 12 }}>
+              {t('label-font')}
+            </label>
+            <div className="style-row">
+              {([
+                ['', 'font-cursive'],
+                ['serif', 'font-serif'],
+                ['hand', 'font-hand'],
+                ['sans', 'font-sans'],
+                ['mono', 'font-mono'],
+                ['black', 'font-black'],
+              ] as [string, Key][]).map(([f, key]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`style-chip ${(textEdit.font || '') === f ? 'on' : ''}`}
+                  onClick={() => setTextEdit({ ...textEdit, font: f })}
+                >
+                  {t(key)}
+                </button>
+              ))}
             </div>
             <div className="modal-actions">
               <button className="btn-ghost" onClick={() => setTextEdit(null)}>
@@ -2665,6 +3770,56 @@ export default function Home() {
               <input type="date" value={settingsDraft.startDate} onChange={ev => setSettingsDraft({ ...settingsDraft, startDate: ev.target.value })} />
             </label>
 
+            {/* ---- Apariencia: fondo y paleta (se aplican al guardar) ---- */}
+            <div className="ap-block">
+              <h4>{t('ap-title')}</h4>
+              <div className="chip-row">
+                {BG_CHOICES.map(([id, label, chip]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    title={t(label)}
+                    aria-label={t(label)}
+                    className={`ap-chip ${chip} ${settingsDraft.bgStyle === id ? 'on' : ''}`}
+                    onClick={() => setSettingsDraft({ ...settingsDraft, bgStyle: id })}
+                  />
+                ))}
+              </div>
+              <h4>{t('ap-palette')}</h4>
+              <div className="chip-row">
+                {PAL_CHOICES.map(([id, c1, c2]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    title={t(`pal-${id}` as Key)}
+                    aria-label={t(`pal-${id}` as Key)}
+                    data-palid={id}
+                    className={`ap-chip ${settingsDraft.palette === id ? 'on' : ''}`}
+                    onClick={() => setSettingsDraft({ ...settingsDraft, palette: id })}
+                  >
+                    <span className="pal-dot" style={{ background: `linear-gradient(135deg, ${c1} 50%, ${c2} 50%)` }} />
+                  </button>
+                ))}
+              </div>
+              <h4>{t('ap-icon')}</h4>
+              <div className="chip-row icon-row">
+                {(['libro', 'manos'] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    title={t(id === 'manos' ? 'ap-icon-manos' : 'ap-icon-libro')}
+                    aria-label={t(id === 'manos' ? 'ap-icon-manos' : 'ap-icon-libro')}
+                    className={`icon-chip ${settingsDraft.iconTheme === id ? 'on' : ''}`}
+                    onClick={() => setSettingsDraft({ ...settingsDraft, iconTheme: id })}
+                  >
+                    <img src={iconFile(id)} alt="" draggable={false} />
+                  </button>
+                ))}
+              </div>
+              <p className="ap-note">{t('ap-icon-note')}</p>
+              <p className="ap-note">{t('ap-note')}</p>
+            </div>
+
             {me && (
               <div className="acct">
                 <div className="acct-divider" />
@@ -2676,9 +3831,13 @@ export default function Home() {
                 <p className="acct-partner">
                   {me.partner ? t('acct-partner-with', { name: me.partner }) : t('acct-partner-none')}
                 </p>
-                {me.inviteCode ? (
+                {/* Código propio: se ve mientras la pareja no esté completa,
+                    o mientras el grupo de amigos esté abierto (máx. 4) */}
+                {me.inviteCode && (
                   <div className="acct-invite">
-                    <span className="acct-invite-label">{t('acct-invite')}</span>
+                    <span className="acct-invite-label">
+                      {(me.members?.length ?? 0) >= 2 ? t('acct-group-invite') : t('acct-invite')}
+                    </span>
                     <button
                       type="button"
                       className="code-pill"
@@ -2693,12 +3852,40 @@ export default function Home() {
                       {me.inviteCode}
                     </button>
                     <p className="acct-invite-hint">{t('acct-invite-hint')}</p>
+                    {(me.members?.length ?? 0) >= 2 && (
+                      <button type="button" className="btn-ghost acct-btn" onClick={closeGroup}>
+                        {t('acct-group-close')}
+                      </button>
+                    )}
                   </div>
-                ) : !me.partner ? (
+                )}
+                {/* Unirse con el código del otro: DESPUÉS de crear la cuenta */}
+                {!me.partner && (
+                  <div className="acct-invite">
+                    <span className="acct-invite-label">{t('acct-link-title')}</span>
+                    <div className="acct-link-row">
+                      <input
+                        value={linkCode}
+                        autoCapitalize="characters"
+                        placeholder={t('acct-link-ph')}
+                        onChange={ev => setLinkCode(ev.target.value.toUpperCase())}
+                      />
+                      <button type="button" className="btn-ghost acct-btn" onClick={doLink}>
+                        {t('acct-link-btn')}
+                      </button>
+                    </div>
+                    {linkMsg && <p className={linkMsg.ok ? 'acct-link-okmsg' : 'auth-err'}>{linkMsg.text}</p>}
+                  </div>
+                )}
+                {/* Con pareja ya vinculada: invitar amigos al grupo (si cabe) */}
+                {me.partner && (me.members?.length ?? 0) < 4 && !me.inviteCode && (
                   <button type="button" className="btn-ghost acct-btn" onClick={regenInvite}>
-                    {t('acct-invite-new')}
+                    {t('acct-group-invite')}
                   </button>
-                ) : null}
+                )}
+                <a className="btn-ghost acct-btn" href="/api/backup" download>
+                  {t('acct-backup')}
+                </a>
                 <button type="button" className="btn-ghost acct-btn acct-logout" onClick={doLogout}>
                   {t('logout')}
                 </button>
@@ -2760,7 +3947,16 @@ export default function Home() {
       )}
 
       {lightbox && (
-        <div className="modal-overlay lightbox" onClick={() => setLightbox(null)}>
+        /* Solo se cierra si el toque cae en el fondo oscuro, no en la foto.
+           Antes, el «click» que sigue al «pointerup» del toque que ABRÍA la
+           foto llegaba aquí y la cerraba al instante: la foto aparecía y
+           desaparecía en un parpadeo (parecía que no pasaba nada). */
+        <div
+          className="modal-overlay lightbox"
+          onClick={ev => {
+            if (ev.target === ev.currentTarget) setLightbox(null)
+          }}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={lightbox} alt={t('alt-memory')} />
         </div>
