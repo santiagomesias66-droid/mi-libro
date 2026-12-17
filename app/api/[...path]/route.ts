@@ -19,6 +19,9 @@
      POST   /api/auth/login     → entrar
      POST   /api/auth/logout    → salir
      POST   /api/auth/invite    → genera otro código de pareja
+     POST   /api/auth/group-close → cierra el grupo (el código deja de valer)
+     POST   /api/auth/link      → unirse al libro con un código (pareja/grupo)
+     POST   /api/auth/delete-account → borrar mi cuenta (página /borrar-datos)
      GET    /api/auth/providers → ¿qué plataformas hay activas?
      GET    /api/auth/oauth/google|apple|facebook → ir a la plataforma
      GET/POST /api/auth/callback/<plataforma>     → volver con la cuenta
@@ -237,6 +240,45 @@ async function ensureAuthTables(d: SqlDriver): Promise<void> {
      como bookId 1 = el libro legado, el primero) */
   await ensureColumn(d, 'PageEntry', 'bookId INTEGER NOT NULL DEFAULT 1')
   await ensureColumn(d, 'Photo', 'bookId INTEGER NOT NULL DEFAULT 1')
+  /* Fuente de los textos, paleta y fondo del libro, monedas de los juegos */
+  await ensureColumn(d, 'PageEntry', "font TEXT NOT NULL DEFAULT ''")
+  await ensureColumn(d, 'AppUser', 'coins INTEGER NOT NULL DEFAULT 0')
+  await ensureColumn(d, 'Settings', "palette TEXT NOT NULL DEFAULT 'rosa'")
+  await ensureColumn(d, 'Settings', "bgStyle TEXT NOT NULL DEFAULT 'estrellas'")
+  /* Icono de la app que se ve en el celular ('libro' | 'manos') */
+  await ensureColumn(d, 'Settings', "iconTheme TEXT NOT NULL DEFAULT 'libro'")
+  /* Puntajes de los minijuegos y stickers comprados en la tienda */
+  await d.run(
+    `CREATE TABLE IF NOT EXISTS Score (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      userId INTEGER NOT NULL,
+      game TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      createdAt INTEGER NOT NULL
+    )`
+  )
+  await d.run(
+    `CREATE TABLE IF NOT EXISTS OwnedItem (
+      userId INTEGER NOT NULL,
+      itemId TEXT NOT NULL,
+      createdAt INTEGER NOT NULL,
+      PRIMARY KEY (userId, itemId)
+    )`
+  )
+  /* Chat del libro (pestaña Personas): mensajes cortos entre los miembros */
+  await d.run(
+    `CREATE TABLE IF NOT EXISTS ChatMsg (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      bookId INTEGER NOT NULL,
+      userId INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      text TEXT NOT NULL,
+      createdAt INTEGER NOT NULL
+    )`
+  )
+  /* Grupos de amigos: 1 = el libro acepta más miembros (el código se ve);
+     al llegar a 4 o al cerrar el grupo vuelve a 0 (el código se esconde) */
+  await ensureColumn(d, 'Book', 'groupOpen INTEGER NOT NULL DEFAULT 0')
 }
 
 /* ---------- Contraseñas: scrypt con sal aleatoria ----------
@@ -590,11 +632,15 @@ function oauthStart(provider: string, req: Request): NextResponse {
    siempre) y las demás empiezan uno nuevo. */
 async function assignBook(d: SqlDriver, code: string): Promise<{ bookId: number; err?: string }> {
   if (code) {
-    const book = (await d.all('SELECT id FROM Book WHERE inviteCode = ?', [code]))[0]
+    const book = (await d.all('SELECT id, groupOpen FROM Book WHERE inviteCode = ?', [code]))[0]
     if (!book) return { bookId: 0, err: 'code-bad' }
     const bookId = Number(book.id)
     const members = await bookMembers(d, bookId)
-    if (members.length >= 2) return { bookId: 0, err: 'code-used' }
+    /* El tope depende del modo del libro: pareja cerrada = 2, grupo de
+       amigos abierto (groupOpen = 1) = 4. Así alguien que se REGISTRA con
+       el código de un grupo abierto entra igual que si usara «link». */
+    const cap = Number(book.groupOpen ?? 0) === 1 ? 4 : 2
+    if (members.length >= cap) return { bookId: 0, err: 'code-used' }
     return { bookId }
   }
   const claimed = (await d.all('SELECT COUNT(*) AS n FROM AppUser WHERE bookId = 1'))[0]
@@ -874,7 +920,7 @@ function rowToSettings(row: Row | null): SettingsRow {
 
 async function insertSettings(d: SqlDriver, c: Row, id: number) {
   await d.run(
-    'INSERT INTO Settings (id, title, name1, name2, startDate, totalSheets) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO Settings (id, title, name1, name2, startDate, totalSheets, palette, bgStyle, iconTheme) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       id,
       str(c.title, 'Nuestra Historia'),
@@ -882,11 +928,14 @@ async function insertSettings(d: SqlDriver, c: Row, id: number) {
       str(c.name2, 'Yo'),
       num(c.startDate, Date.now()),
       num(c.totalSheets, 3),
+      str(c.palette, 'rosa'),
+      str(c.bgStyle, 'estrellas'),
+      str(c.iconTheme, 'libro'),
     ]
   )
 }
 
-const SETTINGS_COLS = 'id, title, name1, name2, startDate, totalSheets'
+const SETTINGS_COLS = 'id, title, name1, name2, startDate, totalSheets, palette, bgStyle, iconTheme'
 
 /* ---------- Interfaz prisma-style que usan las operaciones ---------- */
 
@@ -901,13 +950,16 @@ export const prisma = {
         if (Object.keys(upd).length > 0) {
           const next = { ...existing, ...upd }
           await d.run(
-            'UPDATE Settings SET title = ?, name1 = ?, name2 = ?, startDate = ?, totalSheets = ? WHERE id = ?',
+            'UPDATE Settings SET title = ?, name1 = ?, name2 = ?, startDate = ?, totalSheets = ?, palette = ?, bgStyle = ?, iconTheme = ? WHERE id = ?',
             [
               str(next.title, 'Nuestra Historia'),
               str(next.name1, 'Mi amor'),
               str(next.name2, 'Yo'),
               num(next.startDate, Date.now()),
               num(next.totalSheets, 3),
+              str(next.palette, 'rosa'),
+              str(next.bgStyle, 'estrellas'),
+              str(next.iconTheme, 'libro'),
               id,
             ]
           )
@@ -926,13 +978,16 @@ export const prisma = {
       if (!cur) throw new Error(`Settings ${id} no existe`)
       const next = { ...cur, ...toStore(args.data) }
       await d.run(
-        'UPDATE Settings SET title = ?, name1 = ?, name2 = ?, startDate = ?, totalSheets = ? WHERE id = ?',
+        'UPDATE Settings SET title = ?, name1 = ?, name2 = ?, startDate = ?, totalSheets = ?, palette = ?, bgStyle = ?, iconTheme = ? WHERE id = ?',
         [
           str(next.title, 'Nuestra Historia'),
           str(next.name1, 'Mi amor'),
           str(next.name2, 'Yo'),
           num(next.startDate, Date.now()),
           num(next.totalSheets, 3),
+          str(next.palette, 'rosa'),
+          str(next.bgStyle, 'estrellas'),
+          str(next.iconTheme, 'libro'),
           id,
         ]
       )
@@ -964,11 +1019,11 @@ export const prisma = {
       const d = await getDriver()
       const c = toStore(args.data)
       const info = await d.run(
-        'INSERT INTO PageEntry (pageNum, type, content, x, y, width, rotation, size, color, createdAt, bookId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO PageEntry (pageNum, type, content, x, y, width, rotation, size, color, font, createdAt, bookId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           num(c.pageNum, 0), str(c.type, 'text'), str(c.content, ''),
           num(c.x, 50), num(c.y, 50), num(c.width, 50), num(c.rotation, 0), num(c.size, 4),
-          str(c.color, 'ink'), num(c.createdAt, Date.now()), num(args.bookId, 1),
+          str(c.color, 'ink'), str(c.font, ''), num(c.createdAt, Date.now()), num(args.bookId, 1),
         ]
       )
       const row = (await d.all('SELECT * FROM PageEntry WHERE id = ?', [info.lastId]))[0]
@@ -986,11 +1041,11 @@ export const prisma = {
       if (!cur) throw new Error(`PageEntry ${id} no existe`)
       const next = { ...cur, ...toStore(args.data) }
       await d.run(
-        'UPDATE PageEntry SET pageNum = ?, type = ?, content = ?, x = ?, y = ?, width = ?, rotation = ?, size = ?, color = ? WHERE id = ?',
+        'UPDATE PageEntry SET pageNum = ?, type = ?, content = ?, x = ?, y = ?, width = ?, rotation = ?, size = ?, color = ?, font = ? WHERE id = ?',
         [
           num(next.pageNum, 0), str(next.type, 'text'), str(next.content, ''),
           num(next.x, 50), num(next.y, 50), num(next.width, 50), num(next.rotation, 0), num(next.size, 4),
-          str(next.color, 'ink'), id,
+          str(next.color, 'ink'), str(next.font, ''), id,
         ]
       )
       const row = (await d.all('SELECT * FROM PageEntry WHERE id = ?', [id]))[0]
@@ -1083,7 +1138,22 @@ function needAuth() {
 }
 
 /* ---------- POST /api/auth/register · /api/auth/login ·
-   /api/auth/logout · /api/auth/invite ---------- */
+   /api/auth/logout · /api/auth/invite · /api/auth/link ---------- */
+
+/* ---------- TIENDA Y MINIJUEGOS ----------
+   Los stickers «mascotas» se compran con monedas que se ganan jugando.
+   Las monedas no valen dinero real: solo sirven dentro de la app. */
+const GAME_IDS = ['memoria', 'reflejos', 'corazones', 'mates', 'estrella', 'ppt']
+const SHOP: Record<string, { cost: number }> = {
+  gato: { cost: 120 }, rana: { cost: 120 }, pato: { cost: 120 },
+  conejo: { cost: 180 }, oso: { cost: 180 }, cerdo: { cost: 180 },
+  panda: { cost: 250 }, koala: { cost: 250 },
+  fantasma: { cost: 300 }, robot: { cost: 300 }, ovni: { cost: 400 },
+}
+const PAL_IDS = ['rosa', 'negro', 'rojo', 'morado', 'azul', 'menta', 'atardecer']
+const BG_IDS = ['estrellas', 'planetas', 'galaxia']
+const ICON_IDS = ['libro', 'manos']
+
 async function authPost(req: Request, action: string | undefined): Promise<NextResponse> {
   const d = await getDriver()
 
@@ -1153,15 +1223,64 @@ async function authPost(req: Request, action: string | undefined): Promise<NextR
     return res
   }
 
-  /* --- Generar otro código de pareja --- */
+  /* --- Generar otro código de pareja (o abrir el grupo de amigos) --- */
   if (action === 'invite') {
     const user = await getSessionUser(req)
     if (!user) return needAuth()
     const members = await bookMembers(d, user.bookId)
-    if (members.length >= 2) return fail('book-full')
+    if (members.length >= 4) return fail('book-full') // pareja + hasta 2 amigos
     const code = newInviteCode()
-    await d.run('UPDATE Book SET inviteCode = ? WHERE id = ?', [code, user.bookId])
+    /* groupOpen = 1: mientras el grupo no se llene, el código se ve en la app */
+    await d.run('UPDATE Book SET inviteCode = ?, groupOpen = 1 WHERE id = ?', [code, user.bookId])
     return NextResponse.json({ inviteCode: code })
+  }
+
+  /* --- Cerrar el grupo: el código deja de valer y se esconde --- */
+  if (action === 'group-close') {
+    const user = await getSessionUser(req)
+    if (!user) return needAuth()
+    await d.run('UPDATE Book SET groupOpen = 0 WHERE id = ?', [user.bookId])
+    return NextResponse.json({ ok: true })
+  }
+
+  /* --- Unirse al libro de la pareja o del grupo (después de crear
+     las dos cuentas: ya no se pide código al registrarse) --- */
+  if (action === 'link') {
+    const user = await getSessionUser(req)
+    if (!user) return needAuth()
+    const b = await req.json().catch(() => null)
+    const code = normCode(b?.code)
+    if (!code) return fail('code-bad')
+    const book = (await d.all('SELECT id FROM Book WHERE inviteCode = ?', [code]))[0]
+    if (!book) return fail('code-bad')
+    const bookId = Number(book.id)
+    const members = await bookMembers(d, bookId)
+    if (members.some(m => Number(m.id) === user.id)) return NextResponse.json({ ok: true })
+    if (members.length >= 4) return fail('book-full')
+    await d.run('UPDATE AppUser SET bookId = ? WHERE id = ?', [bookId, user.id])
+    /* Si con este ingreso el libro se llenó, el grupo se cierra solo:
+       el código desaparece de la app y deja de aceptar gente */
+    if (members.length + 1 >= 4) {
+      await d.run('UPDATE Book SET groupOpen = 0 WHERE id = ?', [bookId])
+    }
+    return NextResponse.json({ ok: true })
+  }
+
+  /* --- Borrar mi cuenta (derecho a la eliminación de datos) ---
+     La página pública /borrar-datos llama aquí. Quita la cuenta, sus
+     sesiones, sus monedas/compras/puntajes y sus mensajes del chat. El
+     libro y las fotos quedan para el resto de miembros del libro. */
+  if (action === 'delete-account') {
+    const user = await getSessionUser(req)
+    if (!user) return needAuth()
+    await d.run('DELETE FROM Session WHERE userId = ?', [user.id])
+    await d.run('DELETE FROM Score WHERE userId = ?', [user.id])
+    await d.run('DELETE FROM OwnedItem WHERE userId = ?', [user.id])
+    await d.run('DELETE FROM ChatMsg WHERE userId = ?', [user.id])
+    await d.run('DELETE FROM AppUser WHERE id = ?', [user.id])
+    const res = NextResponse.json({ ok: true })
+    res.cookies.set(COOKIE, '', { httpOnly: true, sameSite: 'lax', secure: isHttps(req), path: '/', maxAge: 0 })
+    return res
   }
 
   return fail('not found', 404)
@@ -1207,10 +1326,16 @@ export async function GET(req: Request, ctx: Ctx) {
       })
       const entries = await prisma.pageEntry.findMany({ bookId })
       const d = await getDriver()
-      const book = (await d.all('SELECT inviteCode, ownerId FROM Book WHERE id = ?', [bookId]))[0]
+      const book = (await d.all('SELECT inviteCode, ownerId, groupOpen FROM Book WHERE id = ?', [bookId]))[0]
       const members = await bookMembers(d, bookId)
       const partner = members.find(m => Number(m.id) !== user.id) ?? null
-      const code = members.length < 2 ? str(book?.inviteCode ?? '', '') : ''
+      /* El código se ve mientras la pareja no esté completa; y si el dueño
+         abrió el grupo de amigos, también hasta llenarse (4 personas) */
+      const groupOpen = Number(book?.groupOpen ?? 0) === 1
+      const showCode = members.length < 2 || (groupOpen && members.length < 4)
+      const code = showCode ? str(book?.inviteCode ?? '', '') : ''
+      const coinsRow = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
+      const ownedRows = await d.all('SELECT itemId FROM OwnedItem WHERE userId = ?', [user.id])
       const me = {
         username: user.username,
         displayName: user.displayName,
@@ -1218,6 +1343,9 @@ export async function GET(req: Request, ctx: Ctx) {
         partner: partner ? str(partner.displayName, '') : null,
         inviteCode: code || null,
         isOwner: book ? Number(book.ownerId) === user.id : false,
+        coins: num(coinsRow?.coins, 0),
+        owned: ownedRows.map(r => str(r.itemId, '')),
+        members: members.map(m => str(m.displayName, '')),
       }
       return NextResponse.json({ settings, entries, editLocked: Boolean(process.env.EDIT_PASSWORD), me })
     }
@@ -1234,6 +1362,64 @@ export async function GET(req: Request, ctx: Ctx) {
         headers: {
           'content-type': photo.mime,
           'cache-control': 'private, max-age=31536000, immutable',
+        },
+      })
+    }
+
+    /* Chat del libro (pestaña Personas): últimos 80 mensajes */
+    if (head === 'chat' && !id) {
+      const user = await getSessionUser(req)
+      if (!user) return needAuth()
+      const d = await getDriver()
+      const rows = await d.all(
+        'SELECT id, userId, name, text, createdAt FROM ChatMsg WHERE bookId = ? ORDER BY id DESC LIMIT 80',
+        [user.bookId]
+      )
+      const messages = rows
+        .reverse()
+        .map(r => ({ id: Number(r.id), name: str(r.name, ''), text: str(r.text, ''), mine: Number(r.userId) === user.id }))
+      return NextResponse.json({ messages })
+    }
+
+    /* Copia de seguridad: todo el libro (ajustes + páginas + fotos) en un
+       archivo JSON que la pareja puede guardar donde quiera */
+    if (head === 'backup' && !id) {
+      const user = await getSessionUser(req)
+      if (!user) return needAuth()
+      const d = await getDriver()
+      const settings = await prisma.settings.upsert({
+        where: { id: user.bookId },
+        create: { id: user.bookId },
+        update: {},
+      })
+      const entries = await prisma.pageEntry.findMany({ bookId: user.bookId })
+      const photoRows = await d.all(
+        'SELECT id, mime, data FROM Photo WHERE bookId = ?',
+        [user.bookId]
+      )
+      const photos: Record<string, string> = {}
+      for (const r of photoRows) {
+        try {
+          const buf = Buffer.isBuffer(r.data) ? r.data : Buffer.from(str(r.data, ''), 'base64')
+          photos[str(r.id, '')] = `data:${str(r.mime, 'image/jpeg')};base64,${buf.toString('base64')}`
+        } catch {
+          /* una foto ilegible no rompe la copia completa */
+        }
+      }
+      const payload = {
+        app: 'nuestra-historia',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        book: settings,
+        entries,
+        photos,
+      }
+      const safe = user.username.replace(/[^a-z0-9_.]/gi, '') || 'libro'
+      const fecha = new Date().toISOString().slice(0, 10)
+      return new NextResponse(JSON.stringify(payload), {
+        headers: {
+          'content-type': 'application/json',
+          'content-disposition': `attachment; filename="libro-${safe}-${fecha}.json"`,
         },
       })
     }
@@ -1265,6 +1451,52 @@ export async function POST(req: Request, ctx: Ctx) {
     /* Todo lo demás exige una cuenta con sesión iniciada */
     const user = await getSessionUser(req)
     if (!user) return needAuth()
+
+    /* Monedas y minijuegos: se puede jugar sin la palabra secreta de edición */
+    if (head === 'games' && id === 'score') {
+      const b = await req.json().catch(() => null)
+      const game = typeof b?.game === 'string' ? b.game : ''
+      const score = Math.max(0, Math.min(100000, Math.floor(Number(b?.score) || 0)))
+      if (!GAME_IDS.includes(game)) return fail('bad request')
+      const coins = Math.max(2, Math.min(100, Math.round(score / 10)))
+      const d = await getDriver()
+      await d.run('INSERT INTO Score (userId, game, score, createdAt) VALUES (?, ?, ?, ?)', [
+        user.id, game, score, Date.now(),
+      ])
+      await d.run('UPDATE AppUser SET coins = coins + ? WHERE id = ?', [coins, user.id])
+      const row = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
+      return NextResponse.json({ ok: true, coins, total: num(row?.coins, 0) })
+    }
+
+    /* Comprar un sticker de la tienda con monedas */
+    if (head === 'shop' && id === 'buy') {
+      const b = await req.json().catch(() => null)
+      const itemId = typeof b?.itemId === 'string' ? b.itemId : ''
+      const item = SHOP[itemId]
+      if (!item) return fail('bad request')
+      const d = await getDriver()
+      const already = await d.all('SELECT 1 AS x FROM OwnedItem WHERE userId = ? AND itemId = ?', [user.id, itemId])
+      if (already.length) return NextResponse.json({ ok: true, already: true })
+      const row = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
+      if (num(row?.coins, 0) < item.cost) return fail('no-coins', 402)
+      await d.run('UPDATE AppUser SET coins = coins - ? WHERE id = ?', [item.cost, user.id])
+      await d.run('INSERT OR IGNORE INTO OwnedItem (userId, itemId, createdAt) VALUES (?, ?, ?)', [user.id, itemId, Date.now()])
+      const after = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
+      return NextResponse.json({ ok: true, total: num(after?.coins, 0) })
+    }
+
+    /* Mensaje al chat del libro (pestaña Personas): no necesita palabra secreta */
+    if (head === 'chat' && !id) {
+      const b = await req.json().catch(() => null)
+      const text = typeof b?.text === 'string' ? b.text.trim().slice(0, 500) : ''
+      if (!text) return fail('bad request')
+      const d = await getDriver()
+      await d.run('INSERT INTO ChatMsg (bookId, userId, name, text, createdAt) VALUES (?, ?, ?, ?, ?)', [
+        user.bookId, user.id, user.displayName, text, Date.now(),
+      ])
+      return NextResponse.json({ ok: true })
+    }
+
     if (!checkEdit(req)) return fail('Se necesita la palabra secreta para editar', 401)
     /* Agregar un elemento (texto, foto ya subida, sticker o fecha) */
     if (head === 'entries') {
@@ -1286,6 +1518,7 @@ export async function POST(req: Request, ctx: Ctx) {
           rotation: clampNum(b.rotation, -180, 180, 0),
           size: clampNum(b.size, 1.4, 9, 4),
           color: typeof b.color === 'string' ? b.color.slice(0, 20) : 'ink',
+          font: typeof b.font === 'string' ? b.font.slice(0, 12) : '',
         },
         bookId: user.bookId,
       })
@@ -1377,6 +1610,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
       const rotation = clampNum(b.rotation, -180, 180); if (rotation !== undefined) data.rotation = rotation
       const size = clampNum(b.size, 1.4, 9); if (size !== undefined) data.size = size
       if (typeof b.color === 'string') data.color = b.color.slice(0, 20)
+      if (typeof b.font === 'string') data.font = b.font.slice(0, 12)
 
       const entry = await prisma.pageEntry.update({ where: { id: numId }, data })
       return NextResponse.json(entry)
@@ -1395,6 +1629,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
         const d = new Date(`${b.startDate}T12:00:00`)
         if (!isNaN(d.getTime())) data.startDate = d
       }
+      if (typeof b.palette === 'string' && PAL_IDS.includes(b.palette)) data.palette = b.palette
+      if (typeof b.bgStyle === 'string' && BG_IDS.includes(b.bgStyle)) data.bgStyle = b.bgStyle
+      if (typeof b.iconTheme === 'string' && ICON_IDS.includes(b.iconTheme)) data.iconTheme = b.iconTheme
 
       const settings = await prisma.settings.upsert({
         where: { id: user.bookId },
