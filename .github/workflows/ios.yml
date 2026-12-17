@@ -15,16 +15,15 @@ jobs:
       - name: Descargar el codigo
         uses: actions/checkout@v4
 
-      - name: Instalar Node 24
+      - name: Instalar Node 20
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 20
           cache: npm
 
       - name: Instalar dependencias y sincronizar Capacitor
         run: |
-          npm install
-          npm install @capacitor/ios
+          npm ci
           npx cap sync ios
 
       - name: Compilar la app con Xcode (sin firma)
