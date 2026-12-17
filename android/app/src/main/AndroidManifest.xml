@@ -24,6 +24,25 @@
 
         </activity>
 
+        <!-- Segundo icono del lanzador (apretón de manos). Empieza
+             DESACTIVADO: la app lo activa sola desde Ajustes › Apariencia
+             › Icono de la app, con el plugin IconSwitchPlugin. -->
+        <activity-alias
+            android:name="com.nuestrahistoria.app.MainActivityHands"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_manos"
+            android:roundIcon="@mipmap/ic_launcher_manos_round"
+            android:label="@string/title_activity_main"
+            android:targetActivity=".MainActivity">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity-alias>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
