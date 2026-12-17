@@ -3,7 +3,7 @@
    rápido). NUNCA guarda páginas ni respuestas de la API: así tus fotos y
    textos siempre vienen frescos de la nube y las actualizaciones de la
    app nunca quedan "atascadas" en una versión vieja. */
-const CACHE = 'nh-iconos-v1'
+const CACHE = 'nh-iconos-v3'
 
 self.addEventListener('install', () => self.skipWaiting())
 
