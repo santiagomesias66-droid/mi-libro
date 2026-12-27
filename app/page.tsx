@@ -13,7 +13,7 @@
      1. TIPOS             — la forma de los datos (texto, foto, sticker, fecha)
      2. ICONOS            — los dibujos SVG de los botones
      3. STICKERS          — los stickers decorativos (agrega los tuyos aquí)
-     4. FONDO ESPACIAL    — estrellas, nebulosas y estrellas fugaces (three.js)
+     4. FONDO ESPACIAL    — ver SpaceBackground.tsx
      5. VOLTEO SUAVE      — la animación de páginas (estilo PageFlip)
      6. EL LIBRO          — portada, hojas, páginas y contraportada
      7. LA APP            — la pantalla completa: HUD, editor, ajustes, modales
@@ -24,9 +24,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import * as THREE from 'three'
-import GamesHub, { type GameId, type ShopItem } from './games'
+import dynamic from 'next/dynamic'
+import type { GameId, ShopItem } from './games'
+import CATALOGO from '../public/catalogo-assets.json'
+
+const GamesHub = dynamic(() => import('./games'), { ssr: false })
+const SpaceBackground = dynamic(() => import('./SpaceBackground'), { ssr: false })
 
 /* ═══════════════════════════════════════════════════════════════════════════
    1. TIPOS
@@ -36,7 +39,7 @@ import GamesHub, { type GameId, type ShopItem } from './games'
 export interface PageEntry {
   id: number
   pageNum: number
-  type: string // 'text' | 'photo' | 'sticker' | 'date'
+  type: string // 'text' | 'photo' | 'sticker' | 'date' | 'pagemarco'
   content: string // el texto, la URL de la foto o el id del sticker
   x: number // posición horizontal en % de la página
   y: number // posición vertical en % de la página
@@ -45,7 +48,9 @@ export interface PageEntry {
   size: number // tamaño de letra (texto/fecha)
   color: string // 'ink' | 'pink' | 'gold' | un color libre en hex (#rrggbb)
   font?: string // fuente del texto: '' = cursiva | 'serif' | 'hand' | 'sans'
+  marco?: number // marco decorativo de las fotos (0 = sin marco)
   createdAt?: string
+  demo?: boolean // elemento de MUESTRA del modo invitado: nunca sube a la nube
 }
 
 /* Los datos globales del libro: título, nombres y fecha de la pareja */
@@ -70,6 +75,7 @@ interface Me {
   inviteCode: string | null
   isOwner: boolean
   coins: number // monedas ganadas en los minijuegos
+  today?: number // monedas juntadas HOY (el día local de cada jugador)
   owned: string[] // stickers de la tienda ya comprados
   members: string[] // nombres de las personas del libro (pareja o grupo)
 }
@@ -150,6 +156,22 @@ const ES = {
   'save': 'Guardar',
   'enter': 'Entrar',
   'sticker-title': 'Elige un sticker',
+  'marco-btn': 'Marco',
+  'page-marco-btn': 'Marco de página',
+  'marco-title': 'Elige un marco',
+  'marco-remove': 'Sin marco',
+  'pack-title': 'Pack nuevo (100)',
+  'pack-note': '15 gratis · el resto se abre con 1 anuncio (3 usos)',
+  'pack-free': 'Gratis',
+  'pack-unlocked': 'Desbloqueado',
+  'orig-title': 'Originales',
+  'locked-ad': 'Ver anuncio · 3 usos',
+  'locked-ad-marco': 'Ver anuncio para abrirlo',
+  'uses-left': 'Quedan {n} usos',
+  'ad-title': 'Anuncio',
+  'ad-wait': 'El anuncio termina en {n}…',
+  'ad-close': 'Listo',
+  'ad-done': '¡Listo! Ya es tuyo',
   'settings-title': 'Ajustes del libro',
   'f-title': 'Título',
   'f-name1': 'Nombre 1',
@@ -160,6 +182,7 @@ const ES = {
   'pwd-placeholder': 'Escribe la palabra secreta…',
   'err-pwd-wrong': 'Esa no es la palabra secreta. Intenta otra vez.',
   'err-pwd-changed': 'La palabra no es correcta (o cambió). Escríbela de nuevo.',
+  'save-failed': 'No se pudo guardar. Inténtalo de nuevo.',
   'err-connection': 'No hay conexión. Intenta de nuevo.',
   'err-photo': 'No se pudo subir la foto, intenta de nuevo.',
   'toast-sheet': 'Hoja nueva agregada al final del libro',
@@ -213,6 +236,30 @@ const ES = {
   'coins-earned': '+{n} monedas',
   'bought-toast': '¡Sticker comprado! Ya está en tu lista de stickers.',
   'link-banner': 'Los dos ya tienen cuenta: conéctense para ver el mismo libro',
+  /* Modo invitado y cartas */
+  'guest-banner': 'Estás viendo el libro en modo invitado: crea tu cuenta gratis para editarlo, subir fotos y guardarlo en la nube.',
+  'guest-offline': 'Sin internet: se abrió la copia guardada en este dispositivo.',
+  'acct-guest-title': 'Nuestra cuenta',
+  'acct-guest-sub': 'Crea tu cuenta gratis para editar el libro, subir fotos, guardarlo en la nube y unirlo con tu pareja.',
+  'guest-migrated': '¡Tus páginas del modo invitado ya están en la nube!',
+  'guest-lock-title': 'Crea tu cuenta gratis',
+  'guest-lock-body': 'Mirar el libro es gratis, pero para editar las páginas, subir fotos y agregar recuerdos necesitas una cuenta: así todo queda guardado en la nube y tu pareja también lo ve.',
+  'guest-lock-btn': 'Crear cuenta ahora',
+  'demo-welcome': '¡Bienvenidos a nuestro libro! Aquí guardaremos cada momento juntos.',
+  'demo-idea1': 'El día que nos conocimos… escríbelo aquí con su foto y su fecha.',
+  'demo-idea2': 'Un viaje, una promesa, un te quiero… esta página es de ustedes.',
+  'letter-write': 'Escribir carta',
+  'letter-title': 'Carta con amor',
+  'letter-ph': 'Escribe con calma lo que sientes…',
+  'letter-send': 'Enviar carta',
+  'letter-sent': 'Carta enviada',
+  'letter-of': 'Carta de {name}',
+  'letter-open': 'Toca para abrir la carta',
+  'notify-ask': 'Avisos',
+  'notify-on': 'Avisos activados',
+  'notify-title': 'Nueva carta',
+  'notify-letter': '{name} te envió una carta',
+  'notify-msg': '{name} te escribió',
   /* Apariencia */
   'ap-title': 'Apariencia',
   'ap-bg': 'Fondo',
@@ -314,6 +361,22 @@ const EN: Record<Key, string> = {
   'save': 'Save',
   'enter': 'Unlock',
   'sticker-title': 'Choose a sticker',
+  'marco-btn': 'Frame',
+  'page-marco-btn': 'Page frame',
+  'marco-title': 'Choose a frame',
+  'marco-remove': 'No frame',
+  'pack-title': 'New pack (100)',
+  'pack-note': '15 free · the rest opens with 1 ad (3 uses)',
+  'pack-free': 'Free',
+  'pack-unlocked': 'Unlocked',
+  'orig-title': 'Originals',
+  'locked-ad': 'Watch ad · 3 uses',
+  'locked-ad-marco': 'Watch an ad to unlock it',
+  'uses-left': '{n} uses left',
+  'ad-title': 'Ad',
+  'ad-wait': 'The ad ends in {n}…',
+  'ad-close': 'Done',
+  'ad-done': 'Done! It is yours now',
   'settings-title': 'Book settings',
   'f-title': 'Title',
   'f-name1': 'Name 1',
@@ -324,6 +387,7 @@ const EN: Record<Key, string> = {
   'pwd-placeholder': 'Type the secret word…',
   'err-pwd-wrong': 'That is not the secret word. Try again.',
   'err-pwd-changed': 'The word is not correct (or it changed). Type it again.',
+  'save-failed': 'Could not save. Please try again.',
   'err-connection': 'No connection. Try again.',
   'err-photo': 'The photo could not be uploaded, try again.',
   'toast-sheet': 'New sheet added at the end of the book',
@@ -377,6 +441,29 @@ const EN: Record<Key, string> = {
   'coins-earned': '+{n} coins',
   'bought-toast': 'Sticker bought! It is now in your sticker list.',
   'link-banner': 'You both have an account: connect to see the same book',
+  'guest-banner': 'You are viewing the book in guest mode: create your free account to edit it, upload photos and keep it in the cloud.',
+  'guest-offline': 'No internet: opened the copy saved on this device.',
+  'acct-guest-title': 'Our account',
+  'acct-guest-sub': 'Create your free account to edit the book, upload photos, keep it in the cloud and link it with your partner.',
+  'guest-migrated': 'Your guest pages are now in the cloud!',
+  'guest-lock-title': 'Create your free account',
+  'guest-lock-body': 'Viewing the book is free, but to edit the pages, upload photos and add memories you need an account: that way everything is saved in the cloud and your partner sees it too.',
+  'guest-lock-btn': 'Create account now',
+  'demo-welcome': 'Welcome to our book! We will keep every moment of us here.',
+  'demo-idea1': 'The day we met… write it here with its photo and its date.',
+  'demo-idea2': 'A trip, a promise, an I love you… this page is yours.',
+  'letter-write': 'Write a letter',
+  'letter-title': 'A love letter',
+  'letter-ph': 'Take your time and write what you feel…',
+  'letter-send': 'Send letter',
+  'letter-sent': 'Letter sent',
+  'letter-of': 'Letter from {name}',
+  'letter-open': 'Tap to open the letter',
+  'notify-ask': 'Alerts',
+  'notify-on': 'Alerts on',
+  'notify-title': 'New letter',
+  'notify-letter': '{name} sent you a letter',
+  'notify-msg': '{name} wrote to you',
   'ap-title': 'Appearance',
   'ap-bg': 'Background',
   'bg-estrellas': 'Stars',
@@ -471,6 +558,22 @@ const PT: Record<Key, string> = {
   'save': 'Salvar',
   'enter': 'Entrar',
   'sticker-title': 'Escolha um sticker',
+  'marco-btn': 'Moldura',
+  'page-marco-btn': 'Moldura de página',
+  'marco-title': 'Escolha uma moldura',
+  'marco-remove': 'Sem moldura',
+  'pack-title': 'Pack novo (100)',
+  'pack-note': '15 grátis · o resto abre com 1 anúncio (3 usos)',
+  'pack-free': 'Grátis',
+  'pack-unlocked': 'Desbloqueado',
+  'orig-title': 'Originais',
+  'locked-ad': 'Ver anúncio · 3 usos',
+  'locked-ad-marco': 'Ver anúncio para abrir',
+  'uses-left': 'Restam {n} usos',
+  'ad-title': 'Anúncio',
+  'ad-wait': 'O anúncio termina em {n}…',
+  'ad-close': 'Pronto',
+  'ad-done': 'Pronto! Já é seu',
   'settings-title': 'Ajustes do livro',
   'f-title': 'Título',
   'f-name1': 'Nome 1',
@@ -481,6 +584,7 @@ const PT: Record<Key, string> = {
   'pwd-placeholder': 'Digite a palavra secreta…',
   'err-pwd-wrong': 'Essa não é a palavra secreta. Tente novamente.',
   'err-pwd-changed': 'A palavra não é correta (ou mudou). Digite-a novamente.',
+  'save-failed': 'Não foi possível salvar. Tente novamente.',
   'err-connection': 'Sem conexão. Tente novamente.',
   'err-photo': 'Não foi possível enviar a foto, tente novamente.',
   'toast-sheet': 'Nova folha adicionada ao final do livro',
@@ -533,6 +637,29 @@ const PT: Record<Key, string> = {
   'coins-earned': '+{n} moedas',
   'bought-toast': 'Adesivo comprado! Já está na sua lista de adesivos.',
   'link-banner': 'Vocês dois já têm conta: conectem-se para ver o mesmo livro',
+  'guest-banner': 'Você está vendo o livro em modo convidado: crie sua conta grátis para editá-lo, subir fotos e guardá-lo na nuvem.',
+  'guest-offline': 'Sem internet: abriu a cópia salva neste aparelho.',
+  'acct-guest-title': 'Nossa conta',
+  'acct-guest-sub': 'Crie sua conta grátis para editar o livro, subir fotos, guardá-lo na nuvem e uni-lo ao seu par.',
+  'guest-migrated': 'Suas páginas de convidado já estão na nuvem!',
+  'guest-lock-title': 'Crie sua conta grátis',
+  'guest-lock-body': 'Ver o livro é grátis, mas para editar as páginas, subir fotos e adicionar lembranças você precisa de uma conta: assim tudo fica salvo na nuvem e o seu par também vê.',
+  'guest-lock-btn': 'Criar conta agora',
+  'demo-welcome': 'Bem-vindos ao nosso livro! Aqui vamos guardar cada momento juntos.',
+  'demo-idea1': 'O dia em que nos conhecemos… escreva aqui com a foto e a data.',
+  'demo-idea2': 'Uma viagem, uma promessa, um eu te amo… esta página é de vocês.',
+  'letter-write': 'Escrever carta',
+  'letter-title': 'Carta com amor',
+  'letter-ph': 'Escreva com calma o que sente…',
+  'letter-send': 'Enviar carta',
+  'letter-sent': 'Carta enviada',
+  'letter-of': 'Carta de {name}',
+  'letter-open': 'Toque para abrir a carta',
+  'notify-ask': 'Avisos',
+  'notify-on': 'Avisos ativados',
+  'notify-title': 'Nova carta',
+  'notify-letter': '{name} enviou uma carta',
+  'notify-msg': '{name} escreveu para você',
   'ap-title': 'Aparência',
   'ap-bg': 'Fundo',
   'bg-estrellas': 'Estrelas',
@@ -627,6 +754,22 @@ const FR: Record<Key, string> = {
   'save': 'Enregistrer',
   'enter': 'Déverrouiller',
   'sticker-title': 'Choisis un sticker',
+  'marco-btn': 'Cadre',
+  'page-marco-btn': 'Cadre de page',
+  'marco-title': 'Choisis un cadre',
+  'marco-remove': 'Sans cadre',
+  'pack-title': 'Nouveau pack (100)',
+  'pack-note': '15 gratuits · les autres avec 1 pub (3 usages)',
+  'pack-free': 'Gratuit',
+  'pack-unlocked': 'Débloqué',
+  'orig-title': 'Originaux',
+  'locked-ad': 'Voir la pub · 3 usages',
+  'locked-ad-marco': 'Voir une pub pour le débloquer',
+  'uses-left': '{n} usages restants',
+  'ad-title': 'Publicité',
+  'ad-wait': 'La pub se termine dans {n}…',
+  'ad-close': 'Terminé',
+  'ad-done': 'C\'est à toi maintenant !',
   'settings-title': 'Réglages du livre',
   'f-title': 'Titre',
   'f-name1': 'Prénom 1',
@@ -637,6 +780,7 @@ const FR: Record<Key, string> = {
   'pwd-placeholder': 'Écris le mot secret…',
   'err-pwd-wrong': 'Ce n’est pas le mot secret. Réessaie.',
   'err-pwd-changed': 'Le mot n’est pas correct (ou il a changé). Écris-le à nouveau.',
+  'save-failed': 'Échec de l’enregistrement. Réessaie.',
   'err-connection': 'Pas de connexion. Réessaie.',
   'err-photo': 'Impossible d’envoyer la photo, réessaie.',
   'toast-sheet': 'Nouvelle feuille ajoutée à la fin du livre',
@@ -689,6 +833,29 @@ const FR: Record<Key, string> = {
   'coins-earned': '+{n} pièces',
   'bought-toast': 'Sticker acheté ! Il est dans votre liste de stickers.',
   'link-banner': 'Vous avez tous les deux un compte : connectez-vous pour voir le même livre',
+  'guest-banner': 'Tu regardes le livre en mode invité : crée ton compte gratuit pour le modifier, y ajouter des photos et le garder dans le nuage.',
+  'guest-offline': 'Pas d’internet : la copie enregistrée sur cet appareil s’est ouverte.',
+  'acct-guest-title': 'Notre compte',
+  'acct-guest-sub': 'Crée ton compte gratuit pour modifier le livre, y ajouter des photos, le garder dans le nuage et le relier à ton partenaire.',
+  'guest-migrated': 'Tes pages d’invité sont maintenant dans le nuage !',
+  'guest-lock-title': 'Crée ton compte gratuit',
+  'guest-lock-body': 'Regarder le livre est gratuit, mais pour modifier les pages, ajouter des photos et des souvenirs, il faut un compte : ainsi tout est gardé dans le nuage et ton partenaire le voit aussi.',
+  'guest-lock-btn': 'Créer un compte maintenant',
+  'demo-welcome': 'Bienvenue dans notre livre ! Ici nous garderons chaque moment ensemble.',
+  'demo-idea1': 'Le jour où l’on s’est rencontrés… écris-le ici avec sa photo et sa date.',
+  'demo-idea2': 'Un voyage, une promesse, un je t’aime… cette page est à vous.',
+  'letter-write': 'Écrire une lettre',
+  'letter-title': 'Lettre d’amour',
+  'letter-ph': 'Écris tranquillement ce que tu ressens…',
+  'letter-send': 'Envoyer la lettre',
+  'letter-sent': 'Lettre envoyée',
+  'letter-of': 'Lettre de {name}',
+  'letter-open': 'Touche pour ouvrir la lettre',
+  'notify-ask': 'Alertes',
+  'notify-on': 'Alertes activées',
+  'notify-title': 'Nouvelle lettre',
+  'notify-letter': '{name} t’a envoyé une lettre',
+  'notify-msg': '{name} t’a écrit',
   'ap-title': 'Apparence',
   'ap-bg': 'Fond',
   'bg-estrellas': 'Étoiles',
@@ -783,6 +950,22 @@ const IT: Record<Key, string> = {
   'save': 'Salva',
   'enter': 'Sblocca',
   'sticker-title': 'Scegli uno sticker',
+  'marco-btn': 'Cornice',
+  'page-marco-btn': 'Cornice di pagina',
+  'marco-title': 'Scegli una cornice',
+  'marco-remove': 'Senza cornice',
+  'pack-title': 'Nuovo pack (100)',
+  'pack-note': '15 gratis · gli altri con 1 pubblicità (3 usi)',
+  'pack-free': 'Gratis',
+  'pack-unlocked': 'Sbloccato',
+  'orig-title': 'Originali',
+  'locked-ad': 'Guarda la pubblicità · 3 usi',
+  'locked-ad-marco': 'Guarda la pubblicità per aprirlo',
+  'uses-left': '{n} usi rimasti',
+  'ad-title': 'Pubblicità',
+  'ad-wait': 'La pubblicità finisce in {n}…',
+  'ad-close': 'Fatto',
+  'ad-done': 'Fatto! Ora è tuo',
   'settings-title': 'Impostazioni del libro',
   'f-title': 'Titolo',
   'f-name1': 'Nome 1',
@@ -793,6 +976,7 @@ const IT: Record<Key, string> = {
   'pwd-placeholder': 'Scrivi la parola segreta…',
   'err-pwd-wrong': 'Non è la parola segreta. Riprova.',
   'err-pwd-changed': 'La parola non è corretta (o è cambiata). Riscrivila.',
+  'save-failed': 'Salvataggio non riuscito. Riprova.',
   'err-connection': 'Nessuna connessione. Riprova.',
   'err-photo': 'Impossibile caricare la foto, riprova.',
   'toast-sheet': 'Nuovo foglio aggiunto alla fine del libro',
@@ -845,6 +1029,29 @@ const IT: Record<Key, string> = {
   'coins-earned': '+{n} monete',
   'bought-toast': 'Sticker comprato! Ora è nella tua lista di sticker.',
   'link-banner': 'Avete entrambi un account: collegatevi per vedere lo stesso libro',
+  'guest-banner': 'Stai guardando il libro in modalità ospite: crea il tuo account gratuito per modificarlo, caricare foto e tenerlo nel cloud.',
+  'guest-offline': 'Nessuna connessione: si è aperta la copia salvata su questo dispositivo.',
+  'acct-guest-title': 'Il nostro account',
+  'acct-guest-sub': 'Crea il tuo account gratuito per modificare il libro, caricare foto, tenerlo nel cloud e collegarlo con il partner.',
+  'guest-migrated': 'Le tue pagine da ospite sono ora nel cloud!',
+  'guest-lock-title': 'Crea il tuo account gratuito',
+  'guest-lock-body': 'Guardare il libro è gratis, ma per modificare le pagine, caricare foto e aggiungere ricordi serve un account: così tutto è salvato nel cloud e anche il partner lo vede.',
+  'guest-lock-btn': 'Crea l’account ora',
+  'demo-welcome': 'Benvenuti nel nostro libro! Qui garderemo ogni momento insieme.',
+  'demo-idea1': 'Il giorno in cui ci siamo conosciuti… scrivilo qui con la sua foto e la sua data.',
+  'demo-idea2': 'Un viaggio, una promessa, un ti voglio bene… questa pagina è vostra.',
+  'letter-write': 'Scrivi una lettera',
+  'letter-title': 'Lettera d’amore',
+  'letter-ph': 'Scrivi con calma quello che senti…',
+  'letter-send': 'Invia lettera',
+  'letter-sent': 'Lettera inviata',
+  'letter-of': 'Lettera di {name}',
+  'letter-open': 'Tocca per aprire la lettera',
+  'notify-ask': 'Avvisi',
+  'notify-on': 'Avvisi attivati',
+  'notify-title': 'Nuova lettera',
+  'notify-letter': '{name} ti ha inviato una lettera',
+  'notify-msg': '{name} ti ha scritto',
   'ap-title': 'Aspetto',
   'ap-bg': 'Sfondo',
   'bg-estrellas': 'Stelle',
@@ -939,6 +1146,22 @@ const DE: Record<Key, string> = {
   'save': 'Speichern',
   'enter': 'Entsperren',
   'sticker-title': 'Wähle einen Sticker',
+  'marco-btn': 'Rahmen',
+  'page-marco-btn': 'Seitenrahmen',
+  'marco-title': 'Wähle einen Rahmen',
+  'marco-remove': 'Ohne Rahmen',
+  'pack-title': 'Neues Pack (100)',
+  'pack-note': '15 gratis · der Rest mit 1 Werbung (3 Nutzen)',
+  'pack-free': 'Gratis',
+  'pack-unlocked': 'Freigeschaltet',
+  'orig-title': 'Originale',
+  'locked-ad': 'Werbung ansehen · 3 Nutzen',
+  'locked-ad-marco': 'Werbung ansehen zum Öffnen',
+  'uses-left': 'Noch {n} Nutzungen',
+  'ad-title': 'Werbung',
+  'ad-wait': 'Die Werbung endet in {n}…',
+  'ad-close': 'Fertig',
+  'ad-done': 'Fertig! Jetzt gehört er dir',
   'settings-title': 'Bucheinstellungen',
   'f-title': 'Titel',
   'f-name1': 'Name 1',
@@ -949,6 +1172,7 @@ const DE: Record<Key, string> = {
   'pwd-placeholder': 'Geheimwort eingeben…',
   'err-pwd-wrong': 'Das ist nicht das Geheimwort. Versuche es erneut.',
   'err-pwd-changed': 'Das Wort ist nicht korrekt (oder es hat sich geändert). Schreibe es erneut.',
+  'save-failed': 'Speichern fehlgeschlagen. Bitte erneut versuchen.',
   'err-connection': 'Keine Verbindung. Versuche es erneut.',
   'err-photo': 'Das Foto konnte nicht hochgeladen werden, versuche es erneut.',
   'toast-sheet': 'Neues Blatt am Ende des Buchs hinzugefügt',
@@ -1001,6 +1225,29 @@ const DE: Record<Key, string> = {
   'coins-earned': '+{n} Münzen',
   'bought-toast': 'Sticker gekauft! Er ist jetzt in deiner Sticker-Liste.',
   'link-banner': 'Ihr habt beide ein Konto: verbindet euch, um dasselbe Buch zu sehen',
+  'guest-banner': 'Du siehst das Buch im Gastmodus: erstelle dein kostenloses Konto, um es zu bearbeiten, Fotos hochzuladen und in der Cloud zu speichern.',
+  'guest-offline': 'Kein Internet: die gespeicherte Kopie auf diesem Gerät wurde geöffnet.',
+  'acct-guest-title': 'Unser Konto',
+  'acct-guest-sub': 'Erstelle dein kostenloses Konto, um das Buch zu bearbeiten, Fotos hochzuladen, es in der Cloud zu speichern und es mit deinem Schatz zu verbinden.',
+  'guest-migrated': 'Deine Gast-Seiten sind jetzt in der Cloud!',
+  'guest-lock-title': 'Erstelle dein kostenloses Konto',
+  'guest-lock-body': 'Das Buch anzusehen ist kostenlos, aber um Seiten zu bearbeiten, Fotos hochzuladen und Erinnerungen hinzuzufügen, brauchst du ein Konto: so ist alles in der Cloud gespeichert und dein Schatz sieht es auch.',
+  'guest-lock-btn': 'Jetzt Konto erstellen',
+  'demo-welcome': 'Willkommen in unserem Buch! Hier bewahren wir jeden gemeinsamen Moment auf.',
+  'demo-idea1': 'Der Tag, an dem wir uns kennengelernt haben… schreibe ihn hier mit Foto und Datum auf.',
+  'demo-idea2': 'Eine Reise, ein Versprechen, ein Ich-liebe-dich… diese Seite gehört euch.',
+  'letter-write': 'Brief schreiben',
+  'letter-title': 'Liebesbrief',
+  'letter-ph': 'Schreib in Ruhe, was du fühlst…',
+  'letter-send': 'Brief senden',
+  'letter-sent': 'Brief gesendet',
+  'letter-of': 'Brief von {name}',
+  'letter-open': 'Tippe, um den Brief zu öffnen',
+  'notify-ask': 'Hinweise',
+  'notify-on': 'Hinweise aktiv',
+  'notify-title': 'Neuer Brief',
+  'notify-letter': '{name} hat dir einen Brief geschickt',
+  'notify-msg': '{name} hat dir geschrieben',
   'ap-title': 'Aussehen',
   'ap-bg': 'Hintergrund',
   'bg-estrellas': 'Sterne',
@@ -1162,6 +1409,14 @@ const ImageIcon = (p: React.SVGProps<SVGSVGElement>) => (
 const Calendar = (p: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
     <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM5 8V6h14v2H5z" />
+  </svg>
+)
+
+/* Marco decorativo (para fotos y páginas): rectángulo con marco interior */
+const Marquito = (p: React.SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden {...p}>
+    <rect x="3" y="3" width="18" height="18" rx="2.5" />
+    <rect x="7" y="7" width="10" height="10" rx="1" />
   </svg>
 )
 
@@ -1479,6 +1734,18 @@ const STICKERS: Record<string, { label: Key; node: React.ReactNode }> = {
 }
 
 function StickerArt({ id }: { id: string }) {
+  /* Stickers del pack nuevo: id = 'p206'…'p305' → imagen webp del catálogo */
+  if (id.startsWith('p')) {
+    const n = Number(id.slice(1))
+    if (Number.isFinite(n) && n >= 206 && n <= 305) {
+      return (
+        <div className="sticker-art">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={stickerFile(n)} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+        </div>
+      )
+    }
+  }
   const s = STICKERS[id] ?? STICKERS['heart-pink']
   return <div className="sticker-art">{s.node}</div>
 }
@@ -1562,231 +1829,66 @@ function applyIconTheme(id: IconTheme) {
   } catch {}
 }
 
-function StickerGrid({ onPick, owned }: { onPick: (id: string) => void; owned?: string[] }) {
+/* Candadito para los stickers/marcos que se abren con un anuncio */
+function LockBadge({ uses }: { uses?: number }) {
   return (
-    <div className="sticker-grid">
-      {Object.entries(STICKERS).map(([id, s]) => {
-        /* Las mascotas solo aparecen en la lista si ya se compraron */
-        if (MASCOT_IDS.includes(id) && !(owned ?? []).includes(id)) return null
-        return (
-          <button key={id} type="button" title={t(s.label)} onClick={() => onPick(id)}>
-            {s.node}
-          </button>
-        )
-      })}
-    </div>
+    <span className="lock-badge" aria-hidden>
+      <svg viewBox="0 0 24 24" width="11" height="11">
+        <path
+          d="M12 3a4.5 4.5 0 0 0-4.5 4.5V10h-1A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10h-1V7.5A4.5 4.5 0 0 0 12 3zm-2.5 4.5a2.5 2.5 0 0 1 5 0V10h-5V7.5z"
+          fill="currentColor"
+        />
+      </svg>
+      {uses !== undefined && uses > 0 ? `×${uses}` : null}
+    </span>
   )
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   4. FONDO ESPACIAL — estrellas, nebulosas de colores y estrellas fugaces.
-   PARA EDITAR: cambia «count» en las líneas StarLayer (1700 / 520 / 240)
-   para tener más o menos estrellas, o los «color» de las Nebula.
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-function glowTexture(color: string) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const ctx = c.getContext('2d')!
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-  g.addColorStop(0, color)
-  g.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 128, 128)
-  return new THREE.CanvasTexture(c)
-}
-
-function streakTexture() {
-  const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 32
-  const g2d = c.getContext('2d')!
-  const grad = g2d.createLinearGradient(0, 0, 256, 0)
-  grad.addColorStop(0, 'rgba(255,255,255,0)')
-  grad.addColorStop(0.6, 'rgba(255,205,235,0.55)')
-  grad.addColorStop(0.92, 'rgba(255,255,255,1)')
-  grad.addColorStop(1, 'rgba(255,255,255,0)')
-  g2d.fillStyle = grad
-  g2d.fillRect(0, 0, 256, 32)
-  return new THREE.CanvasTexture(c)
-}
-
-function StarLayer({
-  count,
-  color,
-  size,
-  opacity = 0.9,
-  rMin,
-  rMax,
-  speed = 0.004,
+function StickerGrid({
+  onPick, owned, stickerUses, onVerAnuncio,
 }: {
-  count: number
-  color: string
-  size: number
-  opacity?: number
-  rMin: number
-  rMax: number
-  speed?: number
+  onPick: (id: string) => void
+  owned?: string[]
+  stickerUses: Record<string, number>
+  onVerAnuncio: (kind: 'marco' | 'sticker', id: number) => void
 }) {
-  const ref = useRef<THREE.Points>(null!)
-  const geo = useMemo(() => {
-    const pos = new Float32Array(count * 3)
-    for (let i = 0; i < count; i++) {
-      let x = 0, y = 0, z = 0
-      do {
-        const r = rMin + Math.random() * (rMax - rMin)
-        const th = Math.random() * Math.PI * 2
-        const ph = Math.acos(2 * Math.random() - 1)
-        x = r * Math.sin(ph) * Math.cos(th)
-        y = r * Math.sin(ph) * Math.sin(th) * 0.62
-        z = r * Math.cos(ph) - 30
-      } while (z > 8) // evita estrellas demasiado cerca de la cámara
-      pos[i * 3] = x
-      pos[i * 3 + 1] = y
-      pos[i * 3 + 2] = z
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    return g
-  }, [count, rMin, rMax])
-
-  useFrame((_, dt) => {
-    ref.current.rotation.y += dt * speed
-  })
-
   return (
-    <points ref={ref} geometry={geo} frustumCulled={false}>
-      <pointsMaterial
-        color={color}
-        size={size}
-        sizeAttenuation
-        transparent
-        opacity={opacity}
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-      />
-    </points>
-  )
-}
-
-function Nebula({
-  position,
-  scale,
-  color,
-  opacity,
-}: {
-  position: [number, number, number]
-  scale: number
-  color: string
-  opacity: number
-}) {
-  const ref = useRef<THREE.Sprite>(null!)
-  const tex = useMemo(() => glowTexture(color), [color])
-  useFrame((_, dt) => {
-    ref.current.material.rotation += dt * 0.02
-  })
-  return (
-    <sprite ref={ref} position={position} scale={[scale, scale, 1]}>
-      <spriteMaterial
-        map={tex}
-        transparent
-        opacity={opacity}
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-      />
-    </sprite>
-  )
-}
-
-function ShootingStar() {
-  const ref = useRef<THREE.Mesh>(null!)
-  const tex = useMemo(() => streakTexture(), [])
-  const st = useRef({
-    t: 2,
-    wait: 1.5,
-    dur: 1.2,
-    from: new THREE.Vector3(),
-    to: new THREE.Vector3(),
-  })
-  const dir = useMemo(() => new THREE.Vector3(), [])
-  const xAxis = useMemo(() => new THREE.Vector3(1, 0, 0), [])
-
-  useFrame((_, dt) => {
-    const s = st.current
-    const mat = ref.current.material as THREE.MeshBasicMaterial
-    if (s.wait > 0) {
-      s.wait -= dt
-      mat.opacity = 0
-      return
-    }
-    if (s.t >= 1) {
-      s.t = 0
-      s.dur = 0.9 + Math.random() * 0.9
-      const slope = 0.55 + Math.random() * 0.5 // pendiente descendente
-      s.from.set((Math.random() * 2 - 1) * 34, 10 + Math.random() * 14, -48 - Math.random() * 22)
-      const len = 24 + Math.random() * 14
-      s.to.set(s.from.x - len, s.from.y - len * slope, s.from.z)
-      dir.copy(s.to).sub(s.from).normalize()
-    }
-    s.t += dt / s.dur
-    const p = Math.min(1, s.t)
-    mat.opacity = Math.sin(p * Math.PI) * 0.95
-    ref.current.position.lerpVectors(s.from, s.to, p)
-    ref.current.quaternion.setFromUnitVectors(xAxis, dir)
-    if (s.t >= 1) s.wait = 3 + Math.random() * 6
-  })
-
-  return (
-    <mesh ref={ref} frustumCulled={false}>
-      <planeGeometry args={[9, 0.55]} />
-      <meshBasicMaterial
-        map={tex}
-        transparent
-        opacity={0}
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
-  )
-}
-
-function Rig({ children }: { children: ReactNode }) {
-  const ref = useRef<THREE.Group>(null!)
-  useFrame((state, dt) => {
-    const k = Math.min(1, dt * 3)
-    ref.current.rotation.y = THREE.MathUtils.lerp(ref.current.rotation.y, state.pointer.x * 0.12, k)
-    ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, -state.pointer.y * 0.07, k)
-  })
-  return <group ref={ref}>{children}</group>
-}
-
-/* El canvas 3D se monta solo en el navegador (nunca en el servidor) */
-function SpaceBackground() {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-  if (!mounted) return null
-  return (
-    <div className="space-canvas" aria-hidden>
-      <Canvas
-        dpr={[1, 2]}
-        camera={{ position: [0, 0, 16], fov: 55 }}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-      >
-        <Rig>
-          <Nebula position={[-20, 9, -62]} scale={58} color="rgba(255,79,139,0.5)" opacity={0.17} />
-          <Nebula position={[22, -7, -72]} scale={64} color="rgba(122,43,255,0.45)" opacity={0.14} />
-          <Nebula position={[2, 20, -82]} scale={74} color="rgba(64,110,255,0.4)" opacity={0.11} />
-          <Nebula position={[-32, -16, -66]} scale={48} color="rgba(255,143,183,0.45)" opacity={0.13} />
-          <Nebula position={[30, 16, -70]} scale={40} color="rgba(255,209,102,0.35)" opacity={0.09} />
-          <StarLayer count={1700} color="#ffffff" size={0.42} rMin={40} rMax={95} speed={0.0045} />
-          <StarLayer count={520} color="#ffc7e0" size={0.72} opacity={0.85} rMin={45} rMax={90} speed={0.006} />
-          <StarLayer count={240} color="#ffe9b8" size={0.9} opacity={0.8} rMin={48} rMax={88} speed={0.008} />
-          <ShootingStar />
-        </Rig>
-      </Canvas>
+    <div className="sticker-grid-wrap">
+      {/* Pack nuevo: 100 stickers (15 gratis, resto 1 anuncio = 3 usos) */}
+      <div className="pack-title">{t('pack-title')}</div>
+      <p className="pack-note">{t('pack-note')}</p>
+      <div className="sticker-grid pack-grid">
+        {STICKERS_CAT.map(s => {
+          const usos = stickerUses[String(s.id)] ?? 0
+          const abierto = s.gratis || usos > 0
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className={`pack-stk ${abierto ? '' : 'locked'}`}
+              title={abierto ? (s.gratis ? t('pack-free') : t('uses-left', { n: usos })) : t('locked-ad')}
+              onClick={() => (abierto ? onPick(`p${s.id}`) : onVerAnuncio('sticker', s.id))}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={stickerFile(s.id)} alt="" draggable={false} loading="lazy" />
+              {!abierto && <LockBadge />}
+            </button>
+          )
+        })}
+      </div>
+      {/* Stickers originales (SVG) + mascotas compradas */}
+      <div className="pack-title" style={{ marginTop: 10 }}>{t('orig-title')}</div>
+      <div className="sticker-grid">
+        {Object.entries(STICKERS).map(([id, s]) => {
+          /* Las mascotas solo aparecen en la lista si ya se compraron */
+          if (MASCOT_IDS.includes(id) && !(owned ?? []).includes(id)) return null
+          return (
+            <button key={id} type="button" title={t(s.label)} onClick={() => onPick(id)}>
+              {s.node}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -1993,6 +2095,16 @@ interface BookProps {
 }
 
 /* ---------- Un elemento dentro de la página (texto/foto/sticker/fecha) ---------- */
+/* ---------- Marcos de foto: la foto ocupa la VENTANA del marco ----------
+   La caja del elemento pasa a tener la proporción de la ventana y el arte
+   del marco se dibuja por encima, desbordando un poco (el borde del marco
+   abraza la foto). Así el marco encaja EXACTO a cualquier tamaño elegido. */
+function marcoVentana(marcoId: number): [number, number, number, number] | null {
+  const m = MARCO_BY_ID.get(marcoId)
+  if (!m || !m.win) return null
+  return m.win
+}
+
 function EntryView({
   e,
   editMode,
@@ -2101,12 +2213,40 @@ function EntryView({
           {e.content}
         </div>
       )}
-      {e.type === 'photo' && (
-        <div className="entry-photo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={e.content} alt={t('alt-memory')} draggable={false} />
-        </div>
-      )}
+      {e.type === 'photo' && (() => {
+        const win = e.marco ? marcoVentana(e.marco) : null
+        const spanX = win ? Math.max(0.05, win[2] - win[0]) : 1
+        const spanY = win ? Math.max(0.05, win[3] - win[1]) : 1
+        return (
+          <div
+            className={`entry-photo ${e.marco ? 'con-marco' : ''}`}
+            style={win ? { aspectRatio: `${spanX} / ${spanY}`, padding: 0, background: 'transparent', boxShadow: 'none' } : undefined}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={e.content}
+              alt={t('alt-memory')}
+              draggable={false}
+              style={win ? { width: '100%', height: '100%', objectFit: 'cover' } : undefined}
+            />
+            {e.marco && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                className="entry-marco"
+                src={marcoFile(e.marco)}
+                alt=""
+                draggable={false}
+                style={{
+                  width: `${100 / spanX}%`,
+                  height: `${100 / spanY}%`,
+                  left: `${(-win![0] / spanX) * 100}%`,
+                  top: `${(-win![1] / spanY) * 100}%`,
+                }}
+              />
+            )}
+          </div>
+        )
+      })()}
       {e.type === 'sticker' && <StickerArt id={e.content} />}
       {e.type === 'date' && (
         <span className="entry-date">
@@ -2137,6 +2277,11 @@ function PageFace(props: {
   onTapPage: (side: 'front' | 'back') => void
 }) {
   const { pageNum, side, pageEntries, editMode, interactive } = props
+  /* Marco decorativo de la página completa (type 'pagemarco'): se dibuja por
+     encima de todo, con su ventana transparente sobre el contenido. */
+  const pmEntry = pageEntries.find(x => x.type === 'pagemarco')
+  const visibles = pageEntries.filter(x => x.type !== 'pagemarco')
+  const pmId = pmEntry ? Number(pmEntry.content) : 0
   /* Toque en zona vacía de la página (fuera del modo edición) = pasar página,
      como en un libro de verdad: lado derecho avanza, lado izquierdo retrocede.
      No se dispara si el toque cayó sobre un elemento (texto/foto/sticker). */
@@ -2156,7 +2301,7 @@ function PageFace(props: {
       style={interactive ? undefined : { pointerEvents: 'none' }}
       onPointerUp={pageTap}
     >
-      {pageEntries.map(e => (
+      {visibles.map(e => (
         <EntryView
           key={e.id}
           e={e}
@@ -2169,6 +2314,21 @@ function PageFace(props: {
           onOpenPhoto={props.onOpenPhoto}
         />
       ))}
+
+      {pmId && (
+        <div className="page-marco-wrap" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="page-marco-img"
+            src={marcoFile(pmId)}
+            alt=""
+            draggable={false}
+            /* El marco SE ESTIRA hasta rodear toda la página: su ventana
+               transparente (posición normalizada) deja ver el contenido */
+            style={{ width: '100%', height: '100%', left: 0, top: 0 }}
+          />
+        </div>
+      )}
 
       {editMode && pageEntries.length === 0 && (
         <div className="empty-hint">
@@ -2360,7 +2520,7 @@ function FacebookIcon() {
   )
 }
 
-function AuthScreen({ onDone }: { onDone: () => void }) {
+function AuthScreen({ onDone, variant = 'boot' }: { onDone: () => void; variant?: 'boot' | 'panel' }) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -2427,7 +2587,7 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
         body: JSON.stringify(
           mode === 'login'
             ? { username, password }
-            : { username, password, displayName }
+            : { username, password, displayName, hasGuest: Boolean(loadLocalBook() || Number(localStorage.getItem(LS_COINS)) || localStorage.getItem(LS_OWNED) || leerMarcosLibres().length || Object.keys(leerStickerUses()).length) }
         ),
       })
       if (r.ok) {
@@ -2437,6 +2597,8 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
       const j = await r.json().catch(() => null)
       const e = typeof j?.error === 'string' ? j.error : ''
       setErr(e && ERRORES[e] ? t(ERRORES[e]) : t('err-connection'))
+    } catch {
+      setErr(t('err-connection'))
     } finally {
       setBusy(false)
     }
@@ -2446,6 +2608,82 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
      dentro de la app, en Ajustes › Nuestra cuenta. Aquí ya no se pide código. */
   const anyProvider = providers && (providers.google || providers.apple || providers.facebook)
 
+  const card = (
+    <>
+      <form className="auth-card" onSubmit={submit}>
+        <div className="auth-tabs">
+          <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setErr('') }}>
+            {t('tab-login')}
+          </button>
+          <button type="button" className={mode === 'register' ? 'on' : ''} onClick={() => { setMode('register'); setErr('') }}>
+            {t('tab-register')}
+          </button>
+        </div>
+        <label className="field">
+          {t('auth-user')}
+          <input
+            value={username}
+            autoCapitalize="none"
+            autoComplete="username"
+            onChange={ev => setUsername(ev.target.value)}
+            required
+          />
+        </label>
+        <label className="field">
+          {t('auth-pass')}
+          <input
+            type="password"
+            value={password}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            onChange={ev => setPassword(ev.target.value)}
+            required
+          />
+        </label>
+        {mode === 'register' && (
+          <label className="field">
+            {t('auth-name')}
+            <input value={displayName} onChange={ev => setDisplayName(ev.target.value)} />
+          </label>
+        )}
+        {err && <p className="auth-err">{err}</p>}
+        <button className="btn-primary auth-btn" disabled={busy}>
+          {busy ? '…' : mode === 'login' ? t('auth-login-btn') : t('auth-register-btn')}
+        </button>
+        {anyProvider && (
+          <div className="oauth-block">
+            <div className="oauth-div"><span>{t('auth-or')}</span></div>
+            {providers!.google && (
+              <a className="oauth-btn" href="/api/auth/oauth/google">
+                <GoogleIcon /> {t('auth-continue')} Google
+              </a>
+            )}
+            {providers!.apple && (
+              <a className="oauth-btn apple" href="/api/auth/oauth/apple">
+                <AppleIcon /> {t('auth-continue')} Apple
+              </a>
+            )}
+            {providers!.facebook && (
+              <a className="oauth-btn" href="/api/auth/oauth/facebook">
+                <FacebookIcon /> {t('auth-continue')} Facebook
+              </a>
+            )}
+          </div>
+        )}
+        {providers && !anyProvider && <p className="oauth-missing">{t('oauth-missing')}</p>}
+      </form>
+      {variant === 'boot' && (
+        <div className="legal-links">
+          <a href="/privacidad" target="_blank" rel="noreferrer">{t('legal-privacy')}</a>
+          <a href="/terminos" target="_blank" rel="noreferrer">{t('legal-terms')}</a>
+          <a href="/borrar-datos" target="_blank" rel="noreferrer">{t('legal-data')}</a>
+        </div>
+      )}
+    </>
+  )
+
+  /* En Ajustes se muestra solo el formulario, sin la pantalla completa */
+  if (variant === 'panel') return card
+
   return (
     <div className="boot">
       <div className="boot-inner">
@@ -2454,72 +2692,7 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
         </div>
         <h2 className="cursive auth-title">{t('auth-welcome')}</h2>
         <p className="auth-sub">{t('auth-sub')}</p>
-        <form className="auth-card" onSubmit={submit}>
-          <div className="auth-tabs">
-            <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setErr('') }}>
-              {t('tab-login')}
-            </button>
-            <button type="button" className={mode === 'register' ? 'on' : ''} onClick={() => { setMode('register'); setErr('') }}>
-              {t('tab-register')}
-            </button>
-          </div>
-          <label className="field">
-            {t('auth-user')}
-            <input
-              value={username}
-              autoCapitalize="none"
-              autoComplete="username"
-              onChange={ev => setUsername(ev.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            {t('auth-pass')}
-            <input
-              type="password"
-              value={password}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              onChange={ev => setPassword(ev.target.value)}
-              required
-            />
-          </label>
-          {mode === 'register' && (
-            <label className="field">
-              {t('auth-name')}
-              <input value={displayName} onChange={ev => setDisplayName(ev.target.value)} />
-            </label>
-          )}
-          {err && <p className="auth-err">{err}</p>}
-          <button className="btn-primary auth-btn" disabled={busy}>
-            {busy ? '…' : mode === 'login' ? t('auth-login-btn') : t('auth-register-btn')}
-          </button>
-          {anyProvider && (
-            <div className="oauth-block">
-              <div className="oauth-div"><span>{t('auth-or')}</span></div>
-              {providers!.google && (
-                <a className="oauth-btn" href="/api/auth/oauth/google">
-                  <GoogleIcon /> {t('auth-continue')} Google
-                </a>
-              )}
-              {providers!.apple && (
-                <a className="oauth-btn apple" href="/api/auth/oauth/apple">
-                  <AppleIcon /> {t('auth-continue')} Apple
-                </a>
-              )}
-              {providers!.facebook && (
-                <a className="oauth-btn" href="/api/auth/oauth/facebook">
-                  <FacebookIcon /> {t('auth-continue')} Facebook
-                </a>
-              )}
-            </div>
-          )}
-          {providers && !anyProvider && <p className="oauth-missing">{t('oauth-missing')}</p>}
-        </form>
-        <div className="legal-links">
-          <a href="/privacidad" target="_blank" rel="noreferrer">{t('legal-privacy')}</a>
-          <a href="/terminos" target="_blank" rel="noreferrer">{t('legal-terms')}</a>
-          <a href="/borrar-datos" target="_blank" rel="noreferrer">{t('legal-data')}</a>
-        </div>
+        {card}
       </div>
     </div>
   )
@@ -2533,6 +2706,12 @@ function AuthScreen({ onDone }: { onDone: () => void }) {
 function todayISO() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/* El día LOCAL de este dispositivo (YYYY-MM-DD). Sirve para contar las
+   monedas de HOY: que «hoy» sea el día de cada jugador, no el del servidor. */
+function localDay(): string {
+  return todayISO()
 }
 
 /* Reduce y comprime la foto en el propio móvil/PC antes de enviarla
@@ -2556,6 +2735,140 @@ function resizeImage(file: File, max = 1200, q = 0.85): Promise<Blob> {
     }
     img.src = url
   })
+}
+
+/* ── MODO INVITADO ──
+   El libro abre SIN cuenta: se mira y se edita igual, y todo se guarda en
+   ESTE dispositivo (localStorage). Cuando la persona crea su cuenta en
+   Ajustes › Nuestra cuenta, las páginas del invitado suben a la nube. */
+
+const LS_BOOK = 'libro-local-v1'
+const LS_COINS = 'libro-monedas-local'
+const LS_OWNED = 'libro-owned-local'
+const LS_SEEN = 'libro-chat-seen'
+const LS_COINS_TODAY = 'libro-monedas-hoy' // { d: 'YYYY-MM-DD', n: n } — monedas del invitado HOY
+const LS_PUSH = 'libro-push-endpoint' // suscripción push de ESTE navegador
+const LS_MIGRO = 'libro-migro-andando'
+/* Desbloqueos del invitado (los registrados viven en el servidor) */
+const LS_STICKER_USES = 'nh-sticker-usos' // { "206": 3, ... } usos restantes
+const LS_MARCOS_LIBRES = 'nh-marcos-libres' // [23, 87, ...] marcos desbloqueados con anuncio
+
+/* ═══════════════ MARCOS Y STICKERS DEL PACK NUEVO (catálogo estático) ═══════════════
+   catálogo: public/catalogo-assets.json — 205 marcos (4 colecciones, 15 gratis
+   por colección) y 100 stickers (15 gratis, el resto 1 anuncio = 3 usos). */
+type CatalogoItem = {
+  id: number
+  file: string
+  mask: string | null
+  w: number
+  h: number
+  coleccion: string
+  tipo: 'marco' | 'sticker'
+  gratis: boolean
+  win: [number, number, number, number] | null
+  shape: string | null
+}
+const CAT = CATALOGO as unknown as CatalogoItem[]
+const MARCOS_CAT = CAT.filter(x => x.tipo === 'marco')
+const STICKERS_CAT = CAT.filter(x => x.tipo === 'sticker')
+const MARCO_BY_ID = new Map(MARCOS_CAT.map(m => [m.id, m]))
+const COLECCIONES: [string, string][] = [
+  ['rubi', 'Rubí'],
+  ['dorado', 'Dorado'],
+  ['plateado', 'Plateado'],
+  ['morada', 'Morado & Rosa'],
+]
+
+function marcoFile(id: number): string {
+  return `/marcos/marco-${String(id).padStart(3, '0')}.webp`
+}
+function stickerFile(id: number): string {
+  return `/stickers/sticker-${id}.webp`
+}
+function leerStickerUses(): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_STICKER_USES) || '{}')
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, number>
+  } catch {}
+  return {}
+}
+function leerMarcosLibres(): number[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_MARCOS_LIBRES) || '[]')
+    if (Array.isArray(raw)) return raw.filter((n: unknown) => typeof n === 'number')
+  } catch {}
+  return []
+}
+
+interface LocalBook {
+  settings: Settings
+  entries: PageEntry[]
+}
+
+function localDefaultBook(): LocalBook {
+  return {
+    settings: {
+      id: 0,
+      title: 'Nuestra Historia',
+      name1: 'Mi amor',
+      name2: 'Mi corazón',
+      startDate: new Date(Date.now() - 123 * 86400000).toISOString().slice(0, 10),
+      totalSheets: 3,
+      palette: 'rosa',
+      bgStyle: 'estrellas',
+      iconTheme: 'libro',
+    },
+    entries: [],
+  }
+}
+
+/* Contenido de MUESTRA para el modo invitado: un libro bonito para MIRAR.
+   Se crea al vuelo (NO se guarda en el dispositivo) y nunca sube a la nube:
+   la migración salta lo marcado con demo:true. Editar de verdad pide cuenta. */
+function demoEntries(): PageEntry[] {
+  return [
+    { id: -900000001, pageNum: 0, type: 'text', content: t('demo-welcome'), x: 50, y: 24, width: 76, rotation: 0, size: 4.2, color: 'pink', font: '', demo: true },
+    { id: -900000002, pageNum: 0, type: 'sticker', content: 'heart-duo', x: 50, y: 56, width: 20, rotation: -6, size: 1, color: 'default', demo: true },
+    { id: -900000003, pageNum: 1, type: 'text', content: t('demo-idea1'), x: 50, y: 32, width: 70, rotation: 0, size: 3.4, color: 'ink', font: 'hand', demo: true },
+    { id: -900000004, pageNum: 1, type: 'date', content: todayISO(), x: 50, y: 64, width: 44, rotation: 0, size: 2.8, color: 'gold', demo: true },
+    { id: -900000005, pageNum: 2, type: 'text', content: t('demo-idea2'), x: 50, y: 30, width: 72, rotation: 0, size: 3.4, color: 'ink', font: '', demo: true },
+    { id: -900000006, pageNum: 2, type: 'sticker', content: 'sparkle-pink', x: 76, y: 62, width: 14, rotation: 8, size: 1, color: 'default', demo: true },
+  ]
+}
+
+function loadLocalBook(): LocalBook | null {
+  try {
+    const raw = localStorage.getItem(LS_BOOK)
+    if (!raw) return null
+    const j = JSON.parse(raw) as Partial<LocalBook>
+    if (!j || typeof j !== 'object' || !j.settings) return null
+    return {
+      settings: { ...localDefaultBook().settings, ...j.settings },
+      entries: Array.isArray(j.entries) ? j.entries : [],
+    }
+  } catch {
+    return null
+  }
+}
+
+function saveLocalBook(b: LocalBook): boolean {
+  try {
+    localStorage.setItem(LS_BOOK, JSON.stringify(b))
+    return true
+  } catch {
+    /* almacenamiento lleno: quien llama avisa con toast/alert */
+    return false
+  }
+}
+
+/* Convierte un data-URL (foto del modo invitado) en Blob para subirla */
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [head, b64] = dataUrl.split(',')
+  const mime = /data:([^;]+)/.exec(head)?.[1] ?? 'image/jpeg'
+  const bin = atob(b64)
+  const arr = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i)
+  return new Blob([arr], { type: mime })
 }
 
 export default function Home() {
@@ -2588,12 +2901,38 @@ export default function Home() {
   const [lightbox, setLightbox] = useState<string | null>(null)
   /* Monedas, stickers comprados y pestaña activa (libro o juegos) */
   const [coins, setCoins] = useState(0)
+  const [coinsToday, setCoinsToday] = useState(0) /* monedas juntadas HOY */
   const [owned, setOwned] = useState<string[]>([])
+  /* Desbloqueos del pack nuevo: usos restantes de stickers y marcos libres */
+  const [stickerUses, setStickerUses] = useState<Record<string, number>>({})
+  const [marcosLibres, setMarcosLibres] = useState<number[]>([])
+  const stickerUsesRef = useRef<Record<string, number>>({})
+  useEffect(() => { stickerUsesRef.current = stickerUses }, [stickerUses])
+  /* Selector de marcos: para una foto (entryId) o para una página entera */
+  const [marcoFor, setMarcoFor] = useState<{ mode: 'foto'; entryId: number } | { mode: 'pagina'; pageNum: number } | null>(null)
+  const [marcoTab, setMarcoTab] = useState<string>('rubi')
+  /* Anuncio (simulado en la web / AdMob en la app nativa) */
+  const [adEspera, setAdEspera] = useState<{ kind: 'marco' | 'sticker'; id: number; left: number; listo: boolean } | null>(null)
+  const adTimer = useRef<number | null>(null)
   const [tab, setTab] = useState<'libro' | 'juegos' | 'personas'>('libro')
   /* Chat del libro (pestaña Personas): mensajes y borrador */
-  const [chatMsgs, setChatMsgs] = useState<{ id: number; name: string; text: string; mine: boolean }[]>([])
+  const [chatMsgs, setChatMsgs] = useState<{ id: number; name: string; text: string; kind: 'msg' | 'letter'; mine: boolean }[]>([])
   const [chatText, setChatText] = useState('')
   const chatScroll = useRef<HTMLDivElement>(null)
+  /* Modo INVITADO: sin cuenta, el libro se guarda en este dispositivo */
+  const [guest, setGuest] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const guestRef = useRef(false)
+  const settingsRef = useRef<Settings | null>(null)
+  useEffect(() => { settingsRef.current = settings }, [settings])
+  useEffect(() => { guestRef.current = guest }, [guest])
+  const hadMe = useRef(false) /* ¿ya hubo sesión? distingue visita nueva de sesión vencida */
+  /* Cartas (Personas) y avisos */
+  const [letterOpen, setLetterOpen] = useState(false)
+  const [letterText, setLetterText] = useState('')
+  const [openLetters, setOpenLetters] = useState<Set<number>>(new Set())
+  const [chatUnread, setChatUnread] = useState(0)
+  const [avisos, setAvisos] = useState(false)
 
   /* ¿Toca modo página única? Pantallas angostas (teléfono en vertical).
      Con useLayoutEffect se decide ANTES del primer pintado, sin parpadeo. */
@@ -2701,6 +3040,10 @@ export default function Home() {
   const [editLocked, setEditLocked] = useState(false)
   const [pwdAsk, setPwdAsk] = useState<{ intent: 'edit' | 'settings' | 'sheet'; error?: string } | null>(null)
   const [pwdValue, setPwdValue] = useState('')
+  /* Ventana «crea tu cuenta»: sale cuando un invitado intenta editar el
+     libro o subir fotos. Mirar el libro sigue siendo libre y gratis. */
+  const [regAsk, setRegAsk] = useState(false)
+  const [acctScroll, setAcctScroll] = useState(false)
 
   function savedClave(): string {
     try {
@@ -2714,10 +3057,11 @@ export default function Home() {
      palabra secreta a la petición y, si el servidor la rechaza, la vuelve
      a preguntar. Ver el libro no necesita palabra. */
   async function apiFetch(url: string, opts: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(opts.headers)
+    if (/^\/api\/(entries|upload|settings|guest-import|sheets)(\/|$)/.test(url)) headers.set('x-edit-password',savedClave())
     const r = await fetch(url, {
-      ...opts,
-      headers: { ...(opts.headers ?? {}), 'x-edit-password': savedClave() },
-    })
+      ...opts, headers,
+    }).catch(() => new Response('{}',{status:503,headers:{'content-type':'application/json'}}))
     if (r.status === 401) {
       /* 401 por sesión terminada ≠ 401 por palabra secreta: se distingue
          por el cuerpo {needAuth:true} del servidor */
@@ -2759,6 +3103,12 @@ export default function Home() {
       setOpenAddFor(null)
       return
     }
+    /* INVITADO: mirar el libro es gratis; EDITAR y SUBIR FOTOS piden cuenta.
+       Ajustes sí abre: ahí vive el bloque «Nuestra cuenta». */
+    if (guestRef.current && intent !== 'settings') {
+      setRegAsk(true)
+      return
+    }
     if (!editLocked) return runIntent(intent)
     const saved = savedClave()
     if (!saved) {
@@ -2793,6 +3143,7 @@ export default function Home() {
       } catch {}
       setPwdAsk(null)
       setPwdValue('')
+      if (me && localStorage.getItem(LS_MIGRO)) await maybeMigrate(entriesRef.current,me)
       runIntent(intent)
     } catch {
       setPwdAsk({ intent, error: t('err-connection') })
@@ -2893,17 +3244,143 @@ export default function Home() {
     document.documentElement.style.setProperty('--flip-dur', `${flipDuration()}ms`)
   }, [])
 
+  /* ── Modo invitado: abre el libro guardado en este dispositivo ──
+     Si nunca hubo un libro propio aquí, se muestra el libro de MUESTRA
+     (solo para mirar: editar y subir fotos piden crear cuenta). */
+  function startGuest(fromOffline: boolean) {
+    const saved = loadLocalBook()
+    const lb = saved ?? { ...localDefaultBook(), entries: demoEntries() }
+    setGuest(true)
+    setOffline(fromOffline)
+    setSettings(lb.settings)
+    entriesRef.current = lb.entries
+    setEntries(lb.entries)
+    setEditLocked(false)
+    setMe(null)
+    try {
+      setCoins(Number(localStorage.getItem(LS_COINS)) || 0)
+      /* monedas juntadas HOY: se reinician cuando cambia el día */
+      try {
+        const raw = localStorage.getItem(LS_COINS_TODAY)
+        const obj = raw ? (JSON.parse(raw) as { d?: string; n?: number }) : null
+        setCoinsToday(obj && obj.d === localDay() && typeof obj.n === 'number' ? obj.n : 0)
+      } catch {
+        setCoinsToday(0)
+      }
+      const o = JSON.parse(localStorage.getItem(LS_OWNED) || '[]')
+      setOwned(Array.isArray(o) ? o.filter(x => typeof x === 'string') : [])
+    } catch {
+      setCoins(0)
+      setCoinsToday(0)
+      setOwned([])
+    }
+    /* Desbloqueos del pack nuevo en este dispositivo */
+    setStickerUses(leerStickerUses())
+    setMarcosLibres(leerMarcosLibres())
+    setNeedAuth(false)
+    applyIconTheme(lb.settings.iconTheme === 'manos' ? 'manos' : 'libro')
+  }
+
+  function persistLocal(override?: Settings): boolean {
+    if (!guestRef.current) return false
+    const st = override ?? settingsRef.current
+    if (!st) return false
+    const saved = saveLocalBook({ settings: st, entries: entriesRef.current })
+    if (!saved) showToast(t('save-failed'))
+    return saved
+  }
+
+  // Guardamos el destino antes de subir fotos. Un reintento en la misma
+  // cuenta usa el mismo contenido y recibe el comprobante anterior.
+  const migrating = useRef(false)
+  async function maybeMigrate(serverEntries: PageEntry[], account: Me) {
+    if (migrating.current || !account) return
+    migrating.current = true
+    try {
+      const keys = [LS_BOOK, LS_COINS, LS_COINS_TODAY, LS_OWNED, LS_MARCOS_LIBRES, LS_STICKER_USES]
+      const snapshot = keys.map(key => localStorage.getItem(key))
+      if (!snapshot.some(Boolean)) return
+      const target = JSON.stringify([account.username,account.bookId])
+      const pending = localStorage.getItem(LS_MIGRO)
+      if (pending && pending !== '1' && pending !== target) return
+      if (serverEntries.length && pending !== target) return
+      const lb = loadLocalBook() ?? localDefaultBook()
+      if (snapshot[0] && !JSON.parse(snapshot[0])?.settings) throw Error('book')
+      if (!snapshot[0]) lb.settings = settingsRef.current ?? lb.settings
+      localStorage.setItem(LS_MIGRO, target)
+      const entries = []
+      for (const e of lb.entries) {
+        if (e.demo) continue
+        let content = e.content
+        if (e.type === 'photo' && content.startsWith('data:')) {
+          const fd = new FormData()
+          const blob = dataUrlToBlob(content)
+          fd.append('file', blob, 'foto.jpg')
+          fd.append('guestImport','1')
+          fd.append('bookId',String(account.bookId))
+          fd.append('username',account.username)
+          const up = await apiFetch('/api/upload', { method:'POST', body:fd })
+          if (!up.ok) throw Error('upload')
+          content = (await up.json()).url
+          if (!content) throw Error('photo')
+        }
+        entries.push({...e,content})
+      }
+      const response = await apiFetch('/api/guest-import', {
+        method:'POST', headers:{'content-type':'application/json'},
+        body:JSON.stringify({
+          username:account.username,bookId:account.bookId,settings:lb.settings,entries,
+          coins:Number(snapshot[1] || 0),owned:JSON.parse(snapshot[3] || '[]'),
+          frames:JSON.parse(snapshot[4] || '[]'),stickers:JSON.parse(snapshot[5] || '{}'),day:localDay()
+        })
+      })
+      if (!response.ok) throw Error('import')
+      const result = await response.json()
+      if (!result.ok || result.bookId !== account.bookId || result.count !== entries.length) throw Error('receipt')
+      if (keys.some((key,i) => localStorage.getItem(key) !== snapshot[i])) return
+      keys.forEach(key => localStorage.removeItem(key))
+      localStorage.removeItem(LS_MIGRO)
+      showToast(t('guest-migrated'))
+      setBootKey(k => k + 1)
+    } catch {
+      showToast(t('save-failed'))
+    } finally {
+      migrating.current = false
+    }
+  }
+
   /* ---- Carga inicial ---- */
   useEffect(() => {
+    const controller = new AbortController()
     setError(false)
-    fetch('/api/state')
+    /* Notificación de carta tocada con la app cerrada → abre Personas */
+    try {
+      const sp = new URLSearchParams(window.location.search)
+      if (sp.get('open') === 'personas') {
+        setTab('personas')
+        sp.delete('open')
+        const qs = sp.toString()
+        window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''))
+      }
+    } catch {}
+    fetch(`/api/state?day=${localDay()}`,{signal:controller.signal})
       .then(async r => {
         if (r.status === 401) {
-          /* Sin sesión: la pantalla de entrar/crear cuenta manda */
-          setNeedAuth(true)
+          /* Sin cuenta: el libro abre igual en MODO INVITADO (se guarda en
+             este dispositivo). Si antes hubo sesión (venció), se pide entrar. */
+          if (hadMe.current) {
+            setNeedAuth(true)
+          } else {
+            startGuest(false)
+          }
           return
         }
+        if (!r.ok) throw Error('state')
         const d = await r.json()
+        if (!d.settings || !Array.isArray(d.entries) || !d.me) throw Error('state')
+        hadMe.current = Boolean(d.me)
+        setGuest(false)
+        setOffline(false)
         setSettings(d.settings)
         applyIconTheme(d.settings?.iconTheme === 'manos' ? 'manos' : 'libro')
         entriesRef.current = d.entries
@@ -2911,10 +3388,35 @@ export default function Home() {
         setEditLocked(Boolean(d.editLocked))
         setMe(d.me ?? null)
         setCoins(Number(d.me?.coins) || 0)
+        setCoinsToday(Number(d.me?.today) || 0)
         setOwned(Array.isArray(d.me?.owned) ? d.me.owned : [])
         setNeedAuth(false)
+        /* Desbloqueos del pack nuevo (marcos + usos de stickers) en el servidor */
+        void apiFetch('/api/unlocks')
+          .then(r2 => (r2.ok ? r2.json() : null))
+          .then(u => {
+            if (!u) return
+            if (Array.isArray(u.marcos)) setMarcosLibres(u.marcos)
+            if (u.stickers && typeof u.stickers === 'object') setStickerUses(u.stickers)
+          })
+          .catch(() => {})
+        settingsRef.current = d.settings
+        void maybeMigrate(d.entries,d.me)
+        /* Si los avisos ya estaban permitidos, sube la suscripción push
+           (el navegador puede pedirla sin que nadie pulse nada) */
+        void enableWebPush()
       })
-      .catch(() => setError(true))
+      .catch(() => {
+        if (controller.signal.aborted) return
+        /* Sin internet: si antes hubo sesión, pantalla de entrar; si no,
+           el invitado sigue mirando su libro guardado en el dispositivo. */
+        if (hadMe.current) {
+          setError(true)
+        } else {
+          startGuest(true)
+        }
+      })
+    return () => controller.abort()
   }, [bootKey])
 
   /* ---- Teclado ---- */
@@ -2956,6 +3458,17 @@ export default function Home() {
     return () => document.removeEventListener('click', onDoc)
   }, [langOpen])
 
+  /* Si se llegó desde la ventana «crea tu cuenta», deja a la vista el
+     bloque de registro (queda al final del modal de Ajustes). */
+  useEffect(() => {
+    if (!settingsOpen || !acctScroll) return
+    const id = window.setTimeout(() => {
+      document.getElementById('guest-acct')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      setAcctScroll(false)
+    }, 60)
+    return () => window.clearTimeout(id)
+  }, [settingsOpen, acctScroll])
+
   /* ---- CRUD de elementos ---- */
   function patchLocal(id: number, patch: Partial<PageEntry>) {
     updateEntries(v => v.map(e => (e.id === id ? { ...e, ...patch } : e)))
@@ -2964,11 +3477,16 @@ export default function Home() {
   async function saveEntry(id: number) {
     const e = entriesRef.current.find(x => x.id === id)
     if (!e) return
-    await apiFetch(`/api/entries/${id}`, {
+    if (guestRef.current) {
+      persistLocal()
+      return
+    }
+    const saved = await apiFetch(`/api/entries/${id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ content: e.content, x: e.x, y: e.y, width: e.width, rotation: e.rotation, size: e.size, color: e.color }),
+      body: JSON.stringify({ content: e.content, x: e.x, y: e.y, width: e.width, rotation: e.rotation, size: e.size, color: e.color, font: e.font ?? '', marco: e.marco ?? 0 }),
     })
+    if (!saved.ok) showToast(t('save-failed'))
   }
 
   async function addEntry(pageNum: number, type: string) {
@@ -2988,7 +3506,20 @@ export default function Home() {
       size: type === 'text' ? 4 : 2.8,
       color: type === 'text' ? 'ink' : 'default',
     }
+    if (guestRef.current) {
+      const e: PageEntry = {
+        id: -(Date.now() % 100000000) * 1000 - Math.floor(Math.random() * 999),
+        pageNum, type, content: body.content, x: body.x, y: body.y,
+        width: body.width, rotation: body.rotation, size: body.size, color: body.color,
+      }
+      updateEntries(v => [...v, e])
+      persistLocal()
+      setSelectedId(e.id)
+      if (type === 'text') setTextEdit({ id: e.id, content: e.content, size: e.size, color: e.color, font: '' })
+      return
+    }
     const r = await apiFetch('/api/entries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    if (!r.ok) return showToast(t('save-failed'))
     const e: PageEntry = await r.json()
     updateEntries(v => [...v, e])
     setSelectedId(e.id)
@@ -2999,21 +3530,49 @@ export default function Home() {
     const pageNum = stickerFor
     setStickerFor(null)
     if (pageNum === null) return
+    /* Sticker del pack nuevo: si no era gratis, se gasta 1 de los 3 usos */
+    const paid = STICKERS_CAT.find(x => !x.gratis && 'p'+x.id === id)
+    if (guestRef.current) {
+      const e: PageEntry = {
+        id: -(Date.now() % 100000000) * 1000 - Math.floor(Math.random() * 999),
+        pageNum, type: 'sticker', content: id, x: 50, y: 50, width: 16, rotation: 0, size: 1, color: 'default',
+      }
+      updateEntries(v => [...v, e])
+      setSelectedId(e.id)
+      if (persistLocal()) {
+        if (paid) gastarUsoSticker(paid.id)
+      } else {
+        updateEntries(v => v.filter(item => item.id !== e.id))
+        setSelectedId(null)
+      }
+      return
+    }
     const r = await apiFetch('/api/entries', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ pageNum, type: 'sticker', content: id, x: 50, y: 50, width: 16, rotation: 0, size: 1, color: 'default' }),
     })
-    const e: PageEntry = await r.json()
+    if (!r.ok) return showToast(t('save-failed'))
+    const e: PageEntry & {remainingUses?:number} = await r.json()
+    const remaining = e.remainingUses
+    if (paid && typeof remaining === 'number') setStickerUses(prev => ({...prev,[paid.id]:remaining}))
     updateEntries(v => [...v, e])
     setSelectedId(e.id)
   }
 
   async function deleteEntry(id: number) {
+    if (!guestRef.current) {
+      const deleted = await apiFetch(`/api/entries/${id}`, { method: 'DELETE' })
+      if (!deleted.ok) return showToast(t('save-failed'))
+    }
     updateEntries(v => v.filter(e => e.id !== id))
     setSelectedId(null)
     setTextEdit(null)
-    await apiFetch(`/api/entries/${id}`, { method: 'DELETE' })
+    if (guestRef.current) {
+      persistLocal()
+      return
+    }
+
   }
 
   function onPhotoPick(pageNum: number) {
@@ -3029,16 +3588,42 @@ export default function Home() {
     if (!file || pageNum === null) return
     setUploading(true)
     try {
+      if (guestRef.current) {
+        /* Invitado: la foto se guarda dentro del propio dispositivo (más
+           comprimida para que quepan más) */
+        const blob = await resizeImage(file, 900, 0.78)
+        const url = await new Promise<string>((res, rej) => {
+          const fr = new FileReader()
+          fr.onload = () => res(String(fr.result))
+          fr.onerror = () => rej(new Error('read'))
+          fr.readAsDataURL(blob)
+        })
+        const e: PageEntry = {
+          id: -(Date.now() % 100000000) * 1000 - Math.floor(Math.random() * 999),
+          pageNum, type: 'photo', content: url, x: 50, y: 45, width: 55, rotation: 0, size: 1, color: 'default',
+        }
+        updateEntries(v => [...v, e])
+        setSelectedId(e.id)
+        if (!persistLocal()) {
+          updateEntries(v => v.filter(item => item.id !== e.id))
+          setSelectedId(null)
+          alert(t('err-photo'))
+        }
+        return
+      }
       const blob = await resizeImage(file)
       const fd = new FormData()
       fd.append('file', new File([blob], 'foto.jpg', { type: 'image/jpeg' }))
       const up = await apiFetch('/api/upload', { method: 'POST', body: fd })
+      if (!up.ok) throw Error('upload')
       const { url } = await up.json()
+      if (!url) throw Error('photo')
       const r = await apiFetch('/api/entries', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ pageNum, type: 'photo', content: url, x: 50, y: 45, width: 55, rotation: 0, size: 1, color: 'default' }),
       })
+      if (!r.ok) throw Error('photo')
       const e: PageEntry = await r.json()
       updateEntries(v => [...v, e])
       setSelectedId(e.id)
@@ -3059,21 +3644,36 @@ export default function Home() {
     if (!textEdit) return
     const { id, content, size, color, font } = textEdit
     patchLocal(id, { content, size, color, font })
-    await apiFetch(`/api/entries/${id}`, {
+    if (guestRef.current) {
+      if (!persistLocal()) return
+      setTextEdit(null)
+      return
+    }
+    const saved = await apiFetch(`/api/entries/${id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ content, size, color, font }),
     })
+    if (!saved.ok) return showToast(t('save-failed'))
     setTextEdit(null)
   }
 
   async function addSheet() {
+    if (guestRef.current && settingsRef.current) {
+      const s = { ...settingsRef.current, totalSheets: settingsRef.current.totalSheets + 1 }
+      setSettings(s)
+      persistLocal(s)
+      setSelectedId(null)
+      showToast(t('toast-sheet'))
+      return
+    }
     if (!settings) return
     const r = await apiFetch('/api/sheets', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'add' }),
     })
+    if (!r.ok) return showToast(t('save-failed'))
     const s: Settings = await r.json()
     setSettings(s)
     setSelectedId(null)
@@ -3098,11 +3698,20 @@ export default function Home() {
 
   async function saveSettings() {
     if (!settingsDraft) return
+    if (guestRef.current && settingsRef.current) {
+      const s: Settings = { ...settingsRef.current, ...settingsDraft }
+      setSettings(s)
+      persistLocal(s)
+      applyIconTheme(s.iconTheme === 'manos' ? 'manos' : 'libro')
+      setSettingsOpen(false)
+      return
+    }
     const r = await apiFetch('/api/settings', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(settingsDraft),
     })
+    if (!r.ok) return showToast(t('save-failed'))
     const s: Settings = await r.json()
     setSettings(s)
     applyIconTheme(s.iconTheme === 'manos' ? 'manos' : 'libro')
@@ -3125,77 +3734,340 @@ export default function Home() {
     showToast(t('acct-link-ok'))
   }
 
-  /* ---- Chat del libro ----
-     Mientras la pestaña Personas esté abierta, pregunta cada 4 s si hay
-     mensajes nuevos. Enviar no necesita palabra secreta: es solo conversar. */
-  async function loadChat() {
+  /* ---- Aviso de cartas/mensajes nuevos ----
+     En el navegador: Notification API (funciona con la pestaña en segundo
+     plano). En la app Android: LocalNotifications de Capacitor. */
+  function avisar(title: string, body: string) {
     try {
-      const r = await apiFetch('/api/chat')
-      if (!r.ok) return
+      const w = window as unknown as {
+        Capacitor?: {
+          Plugins?: {
+            LocalNotifications?: {
+              checkPermissions?: () => Promise<{ display: string }>
+              schedule?: (o: unknown) => Promise<unknown>
+            }
+          }
+        }
+      }
+      const ln = w.Capacitor?.Plugins?.LocalNotifications
+      const sched = ln?.schedule
+      if (sched) {
+        void (async () => {
+          try {
+            const perm = ln?.checkPermissions ? await ln.checkPermissions() : { display: 'granted' }
+            if (perm.display === 'granted') {
+              await sched({ notifications: [{ id: Date.now() % 100000, title, body }] })
+            }
+          } catch {}
+        })()
+        return
+      }
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const n = new Notification(title, { body, tag: 'nh-carta' })
+        n.onclick = () => {
+          try {
+            window.focus()
+            setTab('personas')
+          } catch {}
+        }
+      }
+    } catch {}
+  }
+
+  async function activarAvisos() {
+    try {
+      const w = window as unknown as {
+        Capacitor?: {
+          Plugins?: {
+            LocalNotifications?: { requestPermissions?: () => Promise<unknown> }
+          }
+        }
+      }
+      const ln = w.Capacitor?.Plugins?.LocalNotifications
+      localStorage.setItem('nh-avisos', '1')
+      setAvisos(true)
+      showToast(t('notify-on'))
+      if (ln?.requestPermissions) await ln.requestPermissions()
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        await Notification.requestPermission()
+      }
+      /* Con permiso concedido: registrar el canal de PUSH para que las cartas
+         avisen en segundo plano (Web Push + VAPID) */
+      void enableWebPush()
+    } catch {}
+  }
+
+  /* ---- Suscripción PUSH (Web Push + VAPID) ----
+     Registra este navegador para recibir la notificación de una carta aunque
+     la app esté cerrada. El SW (public/sw.js) la muestra y, al tocarla, abre
+     Personas. Funciona en PWA instalada (Android Chrome, iOS 16.4+). En el
+     APK de Android lo cubre LocalNotifications mientras la app está abierta. */
+  async function enableWebPush() {
+    try {
+      if (guestRef.current) return
+      if (typeof window === 'undefined') return
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+      const reg = await navigator.serviceWorker.getRegistration()
+      if (!reg) return
+      const vk = await fetch('/api/push/vapid')
+      if (!vk.ok) return
+      const vj = (await vk.json()) as { publicKey?: string }
+      if (typeof vj.publicKey !== 'string' || !vj.publicKey) return
+      const urlB64ToBytes = (s: string): Uint8Array<ArrayBuffer> => {
+        const norm = s.replace(/-/g, '+').replace(/_/g, '/')
+        const pad = norm.length % 4 ? '='.repeat(4 - (norm.length % 4)) : ''
+        const bin = atob(norm + pad)
+        const buf = new ArrayBuffer(bin.length)
+        const out = new Uint8Array(buf)
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+        return out
+      }
+      let sub = await reg.pushManager.getSubscription()
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlB64ToBytes(vj.publicKey),
+        })
+      }
+      const j = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
+      if (!j.endpoint || !j.keys?.p256dh || !j.keys?.auth) return
+      localStorage.setItem(LS_PUSH, j.endpoint)
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } }),
+      })
+    } catch {
+      /* sin push (navegador sin soporte o permiso negado): la app sigue normal */
+    }
+  }
+
+  /* Mensajes del service worker: al tocar la notificación, abre Personas */
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
+    const onMsg = (ev: MessageEvent) => {
+      const d = ev.data as { type?: string; tab?: string } | null
+      if (d && d.type === 'nh-open' && d.tab === 'personas') setTab('personas')
+    }
+    navigator.serviceWorker.addEventListener('message', onMsg)
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg)
+  }, [])
+
+  useEffect(() => {
+    try {
+      setAvisos(localStorage.getItem('nh-avisos') === '1')
+    } catch {}
+  }, [])
+
+  const [sending,setSending] = useState(false)
+  const pendingSend = useRef<Partial<Record<'letter'|'msg',{text:string;deliveryId:string}>>>({})
+  const inFlight = useRef(false)
+  const chatVersion = useRef('')
+  const chatRequest = useRef(0)
+  const seenKey = `${LS_SEEN}:${me?.username}:${me?.bookId}`
+  useEffect(() => {
+    setChatMsgs([])
+    setChatText('')
+    setLetterText('')
+    setLetterOpen(false)
+    setOpenLetters(new Set())
+    setChatUnread(0)
+    pendingSend.current = {}
+    chatVersion.current = ''
+    chatRequest.current++
+  },[seenKey])
+  async function loadChat() {
+    if (guestRef.current || !me) return
+    const request = ++chatRequest.current
+    try {
+      const r = await apiFetch('/api/chat?version='+chatVersion.current)
+      if (!r.ok || r.status === 204 || request !== chatRequest.current) return
       const j = await r.json()
-      if (Array.isArray(j.messages)) {
-        setChatMsgs(
-          j.messages.map((m: { id: number; name: string; text: string; mine: boolean }) => ({
+      if (request === chatRequest.current && Array.isArray(j.messages)) {
+        chatVersion.current = `${j.messages.at(-1)?.id ?? 0}-${j.messages.length}`
+        const msgs = j.messages.map(
+          (m: { id: number; name: string; text: string; kind?: string; mine: boolean }) => ({
             id: m.id,
             name: m.name,
             text: m.text,
+            kind: m.kind === 'letter' ? ('letter' as const) : ('msg' as const),
             mine: Boolean(m.mine),
-          }))
+          })
         )
+        setChatMsgs(msgs)
+        /* ¿Hay algo que no has visto? Si no estás en Personas, avisa */
+        const seen = Number(localStorage.getItem(seenKey)) || 0
+        const maxId = msgs.reduce((a: number, m: { id: number }) => Math.max(a, m.id), 0)
+        if (tabRef.current === 'personas') {
+          if (maxId > seen) localStorage.setItem(seenKey, String(maxId))
+          setChatUnread(0)
+        } else {
+          const nuevos = msgs.filter((m: { id: number; mine: boolean }) => !m.mine && m.id > seen)
+          if (nuevos.length > 0) {
+            setChatUnread(u => Math.max(u, nuevos.length))
+            const l = nuevos.find((m: { kind: string }) => m.kind === 'letter') ?? nuevos[nuevos.length - 1]
+            avisar(
+              t('notify-title'),
+              l.kind === 'letter' ? t('notify-letter', { name: l.name }) : t('notify-msg', { name: l.name })
+            )
+          }
+        }
       }
     } catch {
       /* sin conexión: se reintenta en el siguiente ciclo */
     }
   }
 
-  async function sendChat() {
-    const text = chatText.trim()
-    if (!text) return
-    setChatText('')
+  const tabRef = useRef(tab)
+  useEffect(() => { tabRef.current = tab }, [tab])
+
+  async function sendChat(kind: 'msg' | 'letter' = 'msg') {
+    const draft = kind === 'letter' ? letterText : chatText
+    const text = draft.trim()
+    if (!text || !me || inFlight.current) return
+    inFlight.current = true
+    setSending(true)
     try {
+      const prev = pendingSend.current[kind]
+      const deliveryId = prev?.text === text ? prev.deliveryId : Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2,'0')).join('')
+      pendingSend.current[kind] = {text,deliveryId}
       const r = await apiFetch('/api/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text }),
+        method:'POST', headers:{'content-type':'application/json'},
+        body:JSON.stringify({text,kind,deliveryId,bookId:me.bookId,username:me.username}),
+        signal:AbortSignal.timeout?.(20000),
       })
-      if (r.ok) await loadChat()
+      if (!r.ok || !(await r.json()).ok) throw Error('send')
+      if (pendingSend.current[kind]?.deliveryId !== deliveryId) return
+      delete pendingSend.current[kind]
+      if (kind === 'letter') {
+        setLetterText('')
+        setLetterOpen(false)
+        showToast(t('letter-sent'))
+      } else setChatText(current => current === draft ? '' : current)
+      void loadChat()
     } catch {
-      /* el mensaje se pierde si no hay red; no rompe la app */
+      showToast(t('err-connection'))
+    } finally {
+      inFlight.current = false
+      setSending(false)
     }
   }
 
   useEffect(() => {
+    if (guest || !me || needAuth) return
+    let events: EventSource | undefined
+    let timer: number | undefined
+    function stop() {
+      events?.close()
+      window.clearInterval(timer)
+    }
+    function sync() {
+      stop()
+      if (!navigator.onLine) return
+      if (!document.hidden && tab === 'personas' && window.EventSource) {
+        events = new EventSource('/api/chat/events')
+        events.onmessage = () => void loadChat()
+      }
+      void loadChat()
+      timer = window.setInterval(loadChat,document.hidden ? 30000 : tab === 'personas' ? 4000 : 15000)
+    }
+    sync()
+    document.addEventListener('visibilitychange',sync)
+    window.addEventListener('online',sync)
+    window.addEventListener('offline',stop)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange',sync)
+      window.removeEventListener('online',sync)
+      window.removeEventListener('offline',stop)
+      chatRequest.current++
+    }
+  }, [tab,bootKey,guest,me,needAuth])
+
+  /* Al abrir Personas, todo se marca como visto */
+  useEffect(() => {
     if (tab !== 'personas') return
-    loadChat()
-    const iv = setInterval(loadChat, 4000)
-    return () => clearInterval(iv)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, bootKey])
+    const maxId = chatMsgs.reduce((a, m) => Math.max(a, m.id), 0)
+    if (maxId > 0) {
+      try {
+        localStorage.setItem(seenKey, String(maxId))
+      } catch {}
+      setChatUnread(0)
+    }
+  }, [tab, chatMsgs])
 
   useEffect(() => {
     const el = chatScroll.current
     if (el) el.scrollTop = el.scrollHeight
   }, [chatMsgs])
 
-  /* Ganar monedas al terminar un minijuego (el servidor calcula y guarda) */
+  /* Ganar monedas al terminar un minijuego. Con cuenta: el servidor calcula
+     y guarda (cada 10 puntos = 1 moneda) y devuelve cuántas van HOY.
+     Invitado: se guardan en el dispositivo y luego viajan de regalo a la
+     cuenta cuando se crea. */
   async function earnCoins(game: GameId, score: number) {
+    if (guestRef.current) {
+      const ganadas = score > 0 ? Math.max(2, Math.min(600, Math.round(score / 10))) : 0
+      if (ganadas > 0) {
+        const total = (Number(localStorage.getItem(LS_COINS)) || 0) + ganadas
+        try {
+          localStorage.setItem(LS_COINS, String(total))
+        } catch { return showToast(t('save-failed')) }
+        setCoins(total)
+        /* contabilidad de HOY (se reinicia al cambiar el día) */
+        try {
+          const dstr = localDay()
+          const raw = localStorage.getItem(LS_COINS_TODAY)
+          const obj = raw ? (JSON.parse(raw) as { d?: string; n?: number }) : null
+          const n = obj && obj.d === dstr && typeof obj.n === 'number' ? obj.n + ganadas : ganadas
+          localStorage.setItem(LS_COINS_TODAY, JSON.stringify({ d: dstr, n }))
+          setCoinsToday(n)
+        } catch {
+          setCoinsToday(v => v + ganadas)
+        }
+        showToast(t('coins-earned', { n: ganadas }))
+      }
+      return
+    }
     try {
       const r = await apiFetch('/api/games/score', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ game, score }),
+        body: JSON.stringify({ game, score, day: localDay() }),
       })
       if (!r.ok) return
       const j = await r.json()
       if (typeof j?.total === 'number') setCoins(j.total)
+      if (typeof j?.today === 'number') setCoinsToday(j.today)
       if (typeof j?.coins === 'number' && j.coins > 0) showToast(t('coins-earned', { n: j.coins }))
     } catch {
       /* sin conexión: el puntaje se pierde pero la app sigue */
     }
   }
 
-  /* Comprar un sticker de la tienda con monedas. Devuelve true si quedó */
+  /* Comprar un sticker de la tienda con monedas. Devuelve true si quedó.
+     Invitado: se compra con las monedas guardadas en este dispositivo. */
   async function buyItem(itemId: string): Promise<boolean> {
+    if (guestRef.current) {
+      const item = SHOP_ITEMS.find(s => s.id === itemId)
+      if (!item) return false
+      const cur = Number(localStorage.getItem(LS_COINS)) || 0
+      if (cur < item.cost) return false
+      const after = cur - item.cost
+      try {
+        const items = JSON.parse(localStorage.getItem(LS_OWNED) || '[]')
+        if (!Array.isArray(items)) return false
+        if (items.includes(itemId)) return true
+        localStorage.setItem(LS_COINS,String(after))
+        try { localStorage.setItem(LS_OWNED,JSON.stringify([...items,itemId])) }
+        catch (err) { localStorage.setItem(LS_COINS,String(cur)); throw err }
+      } catch { showToast(t('save-failed')); return false }
+      setCoins(after)
+      setOwned(o => (o.includes(itemId) ? o : [...o, itemId]))
+      showToast(t('bought-toast'))
+      return true
+    }
     try {
       const r = await apiFetch('/api/shop/buy', {
         method: 'POST',
@@ -3211,6 +4083,168 @@ export default function Home() {
     } catch {
       return false
     }
+  }
+
+  /* ── Monedas: gastar dentro de un juego (potenciadores del match-3) ── */
+  async function spendCoins(n: number): Promise<boolean> {
+    if (guestRef.current) {
+      const cur = Number(localStorage.getItem(LS_COINS)) || 0
+      if (cur < n) return false
+      try {
+        localStorage.setItem(LS_COINS, String(cur - n))
+      } catch { showToast(t('save-failed')); return false }
+      setCoins(cur - n)
+      return true
+    }
+    try {
+      const r = await apiFetch('/api/games/spend', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ n }),
+      })
+      if (!r.ok) return false
+      const j = await r.json()
+      if (typeof j?.total === 'number') setCoins(j.total)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /* ── Anuncios: AdMob en la app nativa (APK), simulación en la web ──
+     ID de PRUEBA de AdMob (rewarded): se cambia por el oficial cuando haya
+     cuenta propia de AdMob. Si el puente nativo no está, se simula. */
+  const ADMOB_REWARD_TEST_ID = process.env.NEXT_PUBLIC_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917'
+
+  function verAnuncio(kind: 'marco' | 'sticker', id: number) {
+    const plug = (window as unknown as { Capacitor?: { Plugins?: { AdMobReward?: { show?: (o: { adId: string }) => Promise<{ completed?: boolean }> } } } })
+      ?.Capacitor?.Plugins?.AdMobReward
+    if (plug?.show) {
+      plug
+        .show({ adId: ADMOB_REWARD_TEST_ID })
+        .then(r => {
+          if (r?.completed === true) void otorgarDesbloqueo(kind, id)
+        })
+        .catch(() => showToast(t('err-connection')))
+      return
+    }
+    iniciarAnuncioSimulado(kind, id)
+  }
+
+  function iniciarAnuncioSimulado(kind: 'marco' | 'sticker', id: number) {
+    if (adTimer.current !== null) window.clearInterval(adTimer.current)
+    setAdEspera({ kind, id, left: 5, listo: false })
+    let left = 5
+    adTimer.current = window.setInterval(() => {
+      left--
+      if (left === 0) {
+        if (adTimer.current !== null) window.clearInterval(adTimer.current)
+        adTimer.current = null
+        void otorgarDesbloqueo(kind,id)
+      }
+      setAdEspera({kind,id,left,listo:left===0})
+    },1000)
+  }
+
+  useEffect(() => () => {
+    if (adTimer.current !== null) window.clearInterval(adTimer.current)
+  },[])
+
+  function cerrarAnuncio() {
+    if (adTimer.current !== null) {
+      window.clearInterval(adTimer.current)
+      adTimer.current = null
+    }
+    setAdEspera(null)
+  }
+
+  /* Un anuncio terminó: se registra el desbloqueo (servidor o dispositivo) */
+  async function otorgarDesbloqueo(kind: 'marco' | 'sticker', id: number) {
+    if (guestRef.current) {
+      if (kind === 'marco') {
+        const cur = leerMarcosLibres()
+        if (!cur.includes(id)) cur.push(id)
+        try {
+          localStorage.setItem(LS_MARCOS_LIBRES, JSON.stringify(cur))
+        } catch {}
+        setMarcosLibres(cur)
+      } else {
+        const cur = leerStickerUses()
+        cur[String(id)] = 3
+        try {
+          localStorage.setItem(LS_STICKER_USES, JSON.stringify(cur))
+        } catch {}
+        setStickerUses(cur)
+      }
+      return
+    }
+    try {
+      const r = await apiFetch('/api/unlocks', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'ad', kind, id }),
+      })
+      if (!r.ok) { cerrarAnuncio(); return showToast(t('save-failed')) }
+      const j = await r.json()
+      if (kind === 'marco' && Array.isArray(j?.marcos)) setMarcosLibres(j.marcos)
+      if (kind === 'sticker') {
+        setStickerUses(prev => ({ ...prev, [String(id)]: typeof j?.uses === 'number' ? j.uses : 3 }))
+      }
+    } catch {}
+  }
+
+  /* Usar un sticker del pack (se descuenta 1 de los 3 usos del anuncio) */
+  function gastarUsoSticker(id: number) {
+    const cur = leerStickerUses()
+    cur[id] = Math.max(0,(cur[id] ?? 0)-1)
+    try {
+      localStorage.setItem(LS_STICKER_USES,JSON.stringify(cur))
+      setStickerUses(cur)
+    } catch { showToast(t('save-failed')) }
+  }
+
+  /* ── Selector de marcos ── ¿está abierto este marco? ── */
+  function marcoAbierto(id: number): boolean {
+    const cat = MARCO_BY_ID.get(id)
+    if (!cat) return false
+    return cat.gratis || marcosLibres.includes(id)
+  }
+
+  async function aplicarMarcoFoto(entryId: number, marcoId: number) {
+    patchLocal(entryId, { marco: marcoId })
+    await saveEntry(entryId)
+  }
+
+  async function aplicarMarcoPagina(pageNum: number, marcoId: number) {
+    const existente = entriesRef.current.find(e => e.type === 'pagemarco' && e.pageNum === pageNum)
+    if (existente) {
+      patchLocal(existente.id, { content: String(marcoId) })
+      await saveEntry(existente.id)
+      return
+    }
+    if (guestRef.current) {
+      const e: PageEntry = {
+        id: -(Date.now() % 100000000) * 1000 - Math.floor(Math.random() * 999),
+        pageNum, type: 'pagemarco', content: String(marcoId), x: 50, y: 50, width: 100, rotation: 0, size: 1, color: 'default',
+      }
+      updateEntries(v => [...v, e])
+      persistLocal()
+      return
+    }
+    const r = await apiFetch('/api/entries', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pageNum, type: 'pagemarco', content: String(marcoId), x: 50, y: 50, width: 100, rotation: 0, size: 1, color: 'default' }),
+    })
+    if (!r.ok) return showToast(t('save-failed'))
+    const e: PageEntry = await r.json()
+    updateEntries(v => [...v, e])
+  }
+
+  async function quitarMarcoPagina(pageNum: number) {
+    const existente = entriesRef.current.find(e => e.type === 'pagemarco' && e.pageNum === pageNum)
+    if (!existente) return
+    await deleteEntry(existente.id)
   }
 
   /* Unirse al libro de la pareja con su código (ahora es DESPUÉS de
@@ -3240,9 +4274,22 @@ export default function Home() {
   }
 
   async function doLogout() {
+    /* la suscripción push de este navegador deja de valer para esta cuenta */
     try {
-      await fetch('/api/auth/logout', { method: 'POST' })
+      const pushEndpoint = localStorage.getItem(LS_PUSH)
+      if (pushEndpoint) {
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ remove: true, endpoint: pushEndpoint }),
+        })
+        localStorage.removeItem(LS_PUSH)
+      }
     } catch {}
+    try {
+      if (!(await fetch('/api/auth/logout', { method: 'POST' })).ok) throw Error('logout')
+    } catch { return showToast(t('err-connection')) }
+    try { localStorage.removeItem('libro-clave') } catch {}
     setMe(null)
     setSettings(null)
     setEntries([])
@@ -3388,6 +4435,14 @@ export default function Home() {
         </div>
       )}
 
+      {/* Modo invitado: aviso amable con acceso rápido a la cuenta */}
+      {guest && (
+        <div className="link-banner guest-banner">
+          <span>{offline ? t('guest-offline') : t('guest-banner')}</span>
+          <button onClick={() => { openSettings(); setAcctScroll(true) }}>{t('tab-register')}</button>
+        </div>
+      )}
+
       {tab === 'libro' ? (
         <main className="stage">
         {/* Envoltura del vaivén: la animación vive FUERA del mundo 3D.
@@ -3443,7 +4498,7 @@ export default function Home() {
         </main>
       ) : tab === 'juegos' ? (
         <main className="games-stage">
-          <GamesHub lang={lang} coins={coins} owned={owned} shopItems={SHOP_ITEMS} onEarn={earnCoins} onBuy={buyItem} />
+          <GamesHub lang={lang} coins={coins} coinsToday={coinsToday} owned={owned} shopItems={SHOP_ITEMS} onEarn={earnCoins} onBuy={buyItem} onSpendCoins={spendCoins} />
         </main>
       ) : (
         <main className="people-stage">
@@ -3459,39 +4514,99 @@ export default function Home() {
             <p className="people-total">{t('people-total', { n: (me?.members ?? []).length })}</p>
           </div>
           <div className="people-card chat-box">
-            <h3 className="cursive">{t('chat-title')}</h3>
-            <div className="chat-msgs" ref={chatScroll}>
-              {chatMsgs.length === 0 ? (
-                <p className="chat-empty">{t('chat-empty')}</p>
-              ) : (
-                chatMsgs.map(m => (
-                  <div key={m.id} className={`chat-msg ${m.mine ? 'mine' : ''}`}>
-                    <span className="cm-name">{m.name}</span>
-                    <span className="cm-text">{m.text}</span>
-                  </div>
-                ))
+            <div className="chat-head">
+              <h3 className="cursive">{t('chat-title')}</h3>
+              {me && (
+                <div className="chat-actions">
+                  <button
+                    type="button"
+                    className={`chat-tool ${avisos ? 'on' : ''}`}
+                    onClick={activarAvisos}
+                    title={t('notify-ask')}
+                    aria-label={t('notify-ask')}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+                    </svg>
+                  </button>
+                  <button type="button" className="chat-tool letter" onClick={() => setLetterOpen(true)} title={t('letter-write')} aria-label={t('letter-write')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                      <path d="M3 7.5l9 6 9-6" />
+                    </svg>
+                    <span>{t('letter-write')}</span>
+                  </button>
+                </div>
               )}
             </div>
-            <div className="chat-input-row">
-              <input
-                value={chatText}
-                placeholder={t('chat-ph')}
-                maxLength={500}
-                onChange={ev => setChatText(ev.target.value)}
-                onKeyDown={ev => {
-                  if (ev.key === 'Enter' && !ev.shiftKey) {
-                    ev.preventDefault()
-                    sendChat()
-                  }
-                }}
-              />
-              <button className="chat-send" disabled={!chatText.trim()} onClick={sendChat} title={t('chat-title')} aria-label={t('chat-title')}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 2L11 13" />
-                  <path d="M22 2l-7 20-4-9-9-4 20-7z" />
-                </svg>
-              </button>
-            </div>
+            {!me ? (
+              <div className="chat-guest">
+                <p>{t('acct-guest-sub')}</p>
+                <button className="btn-primary" onClick={() => { openSettings(); setAcctScroll(true) }}>{t('tab-register')}</button>
+              </div>
+            ) : (
+              <>
+                <div className="chat-msgs" ref={chatScroll}>
+                  {chatMsgs.length === 0 ? (
+                    <p className="chat-empty">{t('chat-empty')}</p>
+                  ) : (
+                    chatMsgs.map(m =>
+                      m.kind === 'letter' ? (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`chat-letter ${m.mine ? 'mine' : ''} ${openLetters.has(m.id) ? 'open' : ''}`}
+                          onClick={() =>
+                            setOpenLetters(s => {
+                              const n = new Set(s)
+                              if (n.has(m.id)) n.delete(m.id)
+                              else n.add(m.id)
+                              return n
+                            })
+                          }
+                        >
+                          <span className="cl-head">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                              <path d="M3 7.5l9 6 9-6" />
+                            </svg>
+                            {t('letter-of', { name: m.name })}
+                          </span>
+                          <span className="cl-text">{m.text}</span>
+                          {!openLetters.has(m.id) && <span className="cl-open">{t('letter-open')}</span>}
+                        </button>
+                      ) : (
+                        <div key={m.id} className={`chat-msg ${m.mine ? 'mine' : ''}`}>
+                          <span className="cm-name">{m.name}</span>
+                          <span className="cm-text">{m.text}</span>
+                        </div>
+                      )
+                    )
+                  )}
+                </div>
+                <div className="chat-input-row">
+                  <input
+                    type="text" value={chatText}
+                    placeholder={t('chat-ph')}
+                    maxLength={500}
+                    onChange={ev => setChatText(ev.target.value)}
+                    onKeyDown={ev => {
+                      if (ev.key === 'Enter' && !ev.shiftKey && !ev.nativeEvent.isComposing) {
+                        ev.preventDefault()
+                        sendChat('msg')
+                      }
+                    }}
+                  />
+                  <button className="chat-send" aria-busy={sending} disabled={sending || !chatText.trim()} onClick={() => sendChat('msg')} title={t('chat-title')} aria-label={t('chat-title')}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M22 2L11 13" />
+                      <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                    </svg>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </main>
       )}
@@ -3524,6 +4639,8 @@ export default function Home() {
               <path d="M15.6 14.9c2.9-.3 5.3 1.3 5.9 4.4" />
             </svg>
             <span>{t('tab-people')}</span>
+            {chatUnread > 0 && <span className="tab-badge">{chatUnread}</span>
+            }
           </button>
           <button onClick={() => guardAndDo('settings')}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -3580,6 +4697,11 @@ export default function Home() {
           {selected.type === 'text' && (
             <button className="tb-btn small" onClick={() => openTextEditor(selected.id)} title={t('edit-text-t')}>
               <Pencil />
+            </button>
+          )}
+          {selected.type === 'photo' && (
+            <button className="tb-btn small" onClick={() => setMarcoFor({ mode: 'foto', entryId: selected.id })} title={t('marco-btn')}>
+              <Marquito />
             </button>
           )}
           <label className="sel-slider">
@@ -3644,6 +4766,9 @@ export default function Home() {
           </button>
           <button onClick={() => addEntry(openAddFor.pageNum, 'sticker')}>
             <Heart /> {t('type-sticker')}
+          </button>
+          <button onClick={() => { setOpenAddFor(null); setMarcoFor({ mode: 'pagina', pageNum: openAddFor.pageNum }) }}>
+            <Marquito /> {t('page-marco-btn')}
           </button>
           <button onClick={() => addEntry(openAddFor.pageNum, 'date')}>
             <Calendar /> {t('type-date')}
@@ -3742,7 +4867,136 @@ export default function Home() {
         <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) setStickerFor(null) }}>
           <div className="modal">
             <h3 className="cursive">{t('sticker-title')}</h3>
-            <StickerGrid onPick={pickSticker} />
+            <StickerGrid onPick={pickSticker} owned={owned} stickerUses={stickerUses} onVerAnuncio={verAnuncio} />
+          </div>
+        </div>
+      )}
+
+      {marcoFor !== null && (
+        <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) setMarcoFor(null) }}>
+          <div className="modal">
+            <h3 className="cursive">{t('marco-title')}</h3>
+            <div className="marco-tabs">
+              {COLECCIONES.map(([id, nombre]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`marco-tab ${marcoTab === id ? 'on' : ''}`}
+                  onClick={() => setMarcoTab(id)}
+                >
+                  {nombre}
+                </button>
+              ))}
+            </div>
+            <div className="marco-grid">
+              {MARCOS_CAT.filter(m => m.coleccion === marcoTab).map(m => {
+                const abierto = marcoAbierto(m.id)
+                const activo =
+                  marcoFor.mode === 'foto'
+                    ? entriesRef.current.find(x => x.id === marcoFor.entryId)?.marco === m.id
+                    : entriesRef.current.find(x => x.type === 'pagemarco' && x.pageNum === marcoFor.pageNum)?.content === String(m.id)
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`marco-thumb ${activo ? 'on' : ''} ${abierto ? '' : 'locked'}`}
+                    title={abierto ? (m.gratis ? t('pack-free') : t('pack-unlocked')) : t('locked-ad-marco')}
+                    onClick={() => {
+                      if (!abierto) {
+                        verAnuncio('marco', m.id)
+                        return
+                      }
+                      if (marcoFor.mode === 'foto') {
+                        void aplicarMarcoFoto(marcoFor.entryId, m.id)
+                      } else {
+                        void aplicarMarcoPagina(marcoFor.pageNum, m.id)
+                      }
+                      setMarcoFor(null)
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={marcoFile(m.id)} alt="" draggable={false} loading="lazy" />
+                    {!abierto && <LockBadge />}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="modal-actions">
+              {marcoFor.mode === 'foto' ? (
+                <button
+                  className="btn-ghost"
+                  onClick={() => {
+                    void aplicarMarcoFoto(marcoFor.entryId, 0)
+                    setMarcoFor(null)
+                  }}
+                >
+                  {t('marco-remove')}
+                </button>
+              ) : (
+                <button
+                  className="btn-ghost"
+                  onClick={() => {
+                    void quitarMarcoPagina(marcoFor.pageNum)
+                    setMarcoFor(null)
+                  }}
+                >
+                  {t('marco-remove')}
+                </button>
+              )}
+              <button className="btn-primary" onClick={() => setMarcoFor(null)}>{t('done-t')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {adEspera !== null && (
+        <div className="modal-overlay">
+          <div className="modal ad-modal">
+            <h3 className="cursive">{t('ad-title')}</h3>
+            <div className="ad-screen">
+              <span className="ad-brand">AdMob · demo</span>
+              {!adEspera.listo ? (
+                <>
+                  <div className="ad-count">{adEspera.left}</div>
+                  <span>{t('ad-wait', { n: adEspera.left })}</span>
+                </>
+              ) : (
+                <>
+                  <div className="ad-done">✓</div>
+                  <span>{t('ad-done')}</span>
+                </>
+              )}
+            </div>
+            <div className="modal-actions">
+              {adEspera.listo && (
+                <button className="btn-primary" onClick={cerrarAnuncio}>{t('ad-close')}</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {letterOpen && (
+        /* La carta: papel con líneas, letra cursiva y hasta 2000 letras */
+        <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) setLetterOpen(false) }}>
+          <div className="modal letter-modal">
+            <h3 className="cursive">{t('letter-title')}</h3>
+            <textarea
+              className="letter-paper"
+              rows={8}
+              disabled={sending} value={letterText}
+              maxLength={2000}
+              placeholder={t('letter-ph')}
+              onChange={ev => setLetterText(ev.target.value)}
+            />
+            <div className="modal-actions">
+              <button className="btn-ghost" onClick={() => setLetterOpen(false)}>
+                {t('cancel')}
+              </button>
+              <button className="btn-primary" aria-busy={sending} disabled={sending || !letterText.trim()} onClick={() => sendChat('letter')}>
+                {t('letter-send')}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -3892,6 +5146,15 @@ export default function Home() {
               </div>
             )}
 
+            {!me && guest && (
+              <div className="acct" id="guest-acct">
+                <div className="acct-divider" />
+                <h4 className="acct-h">{t('acct-guest-title')}</h4>
+                <p className="acct-line acct-guest-sub">{t('acct-guest-sub')}</p>
+                <AuthScreen variant="panel" onDone={() => { setSettingsOpen(false); setBootKey(k => k + 1) }} />
+              </div>
+            )}
+
             <div className="modal-actions">
               <button className="btn-ghost" onClick={() => setSettingsOpen(false)}>
                 {t('cancel')}
@@ -3940,6 +5203,37 @@ export default function Home() {
               </button>
               <button className="btn-primary" onClick={submitPwd}>
                 {t('enter')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* INVITADO tocó editar o subir fotos: mirar es gratis, tocar el
+          libro pide crear cuenta (el registro vive en Ajustes › Nuestra cuenta). */}
+      {regAsk && (
+        <div
+          className="modal-overlay"
+          onMouseDown={ev => {
+            if (ev.target === ev.currentTarget) setRegAsk(false)
+          }}
+        >
+          <div className="modal">
+            <h3 className="cursive">{t('guest-lock-title')}</h3>
+            <p className="pwd-hint">{t('guest-lock-body')}</p>
+            <div className="modal-actions">
+              <button className="btn-ghost" onClick={() => setRegAsk(false)}>
+                {t('cancel')}
+              </button>
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  setRegAsk(false)
+                  openSettings()
+                  setAcctScroll(true)
+                }}
+              >
+                {t('guest-lock-btn')}
               </button>
             </div>
           </div>

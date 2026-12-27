@@ -1516,6 +1516,94 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
 .chat-send svg { width: 18px; height: 18px; }
 .chat-send:disabled { opacity: 0.45; }
 
+/* Cabecera del chat: campanita de avisos + botón de escribir carta */
+.chat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.chat-head h3 { margin: 0; }
+.chat-actions { display: flex; align-items: center; gap: 8px; }
+.chat-tool {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1px solid rgb(var(--pr2) / 0.4);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.chat-tool svg { width: 16px; height: 16px; }
+.chat-tool:active { transform: scale(0.96); }
+.chat-tool.on { border-color: var(--gold, #ffd166); color: var(--gold, #ffd166); }
+.chat-tool.letter { background: linear-gradient(135deg, var(--pink), var(--pink-deep)); border-color: transparent; }
+.chat-guest {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 26px 14px; text-align: center;
+  color: rgba(255, 255, 255, 0.75); font-size: 14px; line-height: 1.5;
+}
+.chat-guest .btn-primary { min-width: 190px; }
+
+/* Cartas: sobres de papel que se abren al tocarlos */
+.chat-letter {
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(255, 244, 246, 0.94), rgba(255, 231, 238, 0.9));
+  border: 1px solid rgb(var(--pr2) / 0.55);
+  text-align: left; cursor: pointer;
+  align-self: flex-start;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+}
+.chat-letter.mine { align-self: flex-end; }
+.chat-letter .cl-head {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 800; color: var(--pink-deep, #e13a78);
+}
+.chat-letter .cl-head svg { width: 15px; height: 15px; flex: none; }
+.chat-letter .cl-text {
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-cursive, cursive);
+  font-size: 15px; color: #4a2430; margin-top: 5px;
+  white-space: pre-wrap; word-break: break-word;
+}
+.chat-letter.open { width: 92%; max-width: 92%; }
+.chat-letter.open .cl-text { -webkit-line-clamp: unset; display: block; }
+.chat-letter .cl-open { display: block; font-size: 10.5px; color: rgba(74, 36, 48, 0.55); margin-top: 6px; font-weight: 700; }
+.chat-letter.open .cl-open { display: none; }
+
+/* Papel de la carta al escribirla */
+.letter-modal .letter-paper {
+  width: 100%;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(225, 58, 120, 0.16) 27px 28px),
+    linear-gradient(160deg, #fff7f9, #ffe9f0);
+  border: 1px solid rgb(var(--pr2) / 0.5);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #4a2430;
+  font-family: var(--font-cursive, cursive);
+  font-size: 16px;
+  line-height: 28px;
+  resize: vertical;
+  outline: none;
+}
+.letter-modal .letter-paper::placeholder { color: rgba(74, 36, 48, 0.4); }
+
+/* Contador rojo en la pestaña Personas cuando llegan cartas/mensajes */
+.tabbar button { position: relative; }
+.tab-badge {
+  position: absolute; top: 2px; right: 8px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px;
+  background: #ff5470; color: #fff;
+  font-size: 11px; font-weight: 800;
+  display: grid; place-items: center;
+  box-shadow: 0 2px 8px rgba(255, 84, 112, 0.6);
+}
+
+/* Banner del modo invitado: un tono más suave que el de parejas */
+.guest-banner { border-style: dashed; }
+
+/* Subtítulo de la cuenta en el modo invitado (Ajustes) */
+.acct-guest-sub { opacity: 0.85; font-size: 13.5px; line-height: 1.5; max-width: 360px; }
+
 /* ═══════════════════════════════════════════════════════════════════════════
    VARIOS — enlaces legales del ingreso, botón de grupo y copia de seguridad
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -1645,3 +1733,46 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
 .acct-link-okmsg { font-size: 12.5px; color: #8ef0b8; margin: 8px 0 0; }
 .oauth-missing { font-size: 12px; color: rgba(255, 255, 255, 0.55); margin: 10px 0 0; text-align: center; }
 .m-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ═══════════ PACK NUEVO: stickers y marcos (catálogo) ═══════════ */
+.sticker-grid-wrap { max-height: 56vh; overflow-y: auto; padding-right: 2px; }
+.pack-title { font-size: 13px; font-weight: 800; color: var(--pink-deep); letter-spacing: 0.03em; }
+.pack-note { margin: 2px 0 8px; font-size: 11.5px; opacity: 0.75; }
+.pack-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.pack-stk { position: relative; padding: 4px; border-radius: 10px; border: 1px solid rgba(255,135,176,0.25); background: rgba(255,255,255,0.55); }
+.pack-stk img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.pack-stk.locked img { opacity: 0.35; filter: grayscale(0.8); }
+.pack-stk.locked { cursor: pointer; }
+.lock-badge {
+  position: absolute; right: 3px; bottom: 3px;
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px 4px; border-radius: 7px;
+  background: rgba(20, 8, 16, 0.72); color: #ffd166;
+  font-size: 9.5px; font-weight: 800; line-height: 1;
+}
+
+/* Selector de marcos */
+.marco-tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.marco-tab { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,135,176,0.35); background: rgba(22,10,30,0.6); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.marco-tab.on { background: linear-gradient(180deg, #ff5f97, #e13a78); border-color: rgba(255,255,255,0.3); }
+.marco-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+.marco-thumb { position: relative; border-radius: 10px; border: 1.5px solid rgba(255,135,176,0.3); background:
+  repeating-conic-gradient(rgba(255,255,255,0.5) 0% 25%, rgba(230,220,235,0.5) 0% 50%) 0 0 / 14px 14px; padding: 3px; cursor: pointer; }
+.marco-thumb img { width: 100%; height: 56px; object-fit: contain; display: block; }
+.marco-thumb.on { border-color: #ffd166; box-shadow: 0 0 8px rgba(255,209,102,0.55); }
+.marco-thumb.locked img { opacity: 0.4; filter: grayscale(0.7); }
+
+/* Anuncio simulado (en la APK nativa se usa AdMob real) */
+.ad-modal { max-width: 320px; }
+.ad-screen { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 14px; border-radius: 14px; background: rgba(22,10,30,0.72); border: 1px solid rgba(255,135,176,0.3); }
+.ad-brand { font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.55; }
+.ad-count { font-size: 44px; font-weight: 800; color: var(--gold, #ffd166); font-family: var(--font-cursive, cursive); }
+.ad-done { font-size: 40px; color: #8ef0b8; font-weight: 800; }
+
+/* Marco sobre una foto: el arte abraza la foto (la caja = la ventana) */
+.entry-photo.con-marco { position: relative; overflow: visible; }
+.entry-marco { position: absolute; pointer-events: none; max-width: none; z-index: 2; }
+
+/* Marco decorativo de página entera */
+.page-marco-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.page-marco-img { position: absolute; max-width: none; }
