@@ -38,7 +38,19 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { NextResponse } from 'next/server'
-import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createSign } from 'crypto'
+import {
+  createHash,
+  randomUUID,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+  createSign,
+  createECDH,
+  createCipheriv,
+  createPrivateKey,
+  generateKeyPairSync,
+  hkdfSync,
+} from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import type { InValue } from '@libsql/client'
@@ -51,7 +63,9 @@ export const dynamic = 'force-dynamic'
 
 type Row = Record<string, unknown>
 
+type Statement = [string, unknown[]]
 interface SqlDriver {
+  batch(steps: Statement[]): Promise<void>
   all(sql: string, args?: unknown[]): Promise<Row[]>
   run(sql: string, args?: unknown[]): Promise<{ lastId: number; changes: number }>
 }
@@ -73,6 +87,9 @@ async function createRemoteDriver(url: string, authToken?: string): Promise<SqlD
   const { createClient } = await import('@libsql/client')
   const client = createClient({ url, authToken })
   return {
+    async batch(steps) {
+      await client.batch(steps.map(([sql,args]) => ({sql, args: args.map(toArg) as InValue[]})), 'write')
+    },
     async all(sql, args = []) {
       const rs = await client.execute({ sql, args: args.map(toArg) as InValue[] })
       return rs.rows.map(r => ({ ...r }) as Row)
@@ -112,7 +129,18 @@ function resolveDbFile(): string {
 async function createLocalDriver(): Promise<SqlDriver> {
   const { DatabaseSync } = await import('node:sqlite')
   const db = new DatabaseSync(resolveDbFile())
+  db.exec('PRAGMA busy_timeout=5000')
   return {
+    async batch(steps) {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        for (const [sql,args] of steps) db.prepare(sql).run(...args.map(toArg))
+        db.exec('COMMIT')
+      } catch (err) {
+        db.exec('ROLLBACK')
+        throw err
+      }
+    },
     async all(sql, args = []) {
       return db.prepare(sql).all(...(args.map(toArg) as SqlValue[])) as Row[]
     },
@@ -128,7 +156,7 @@ async function createLocalDriver(): Promise<SqlDriver> {
 let driverPromise: Promise<SqlDriver> | null = null
 
 function getDriver(): Promise<SqlDriver> {
-  if (!driverPromise) driverPromise = initDriver()
+  if (!driverPromise) driverPromise = initDriver().catch(err => { driverPromise = null; throw err })
   return driverPromise
 }
 
@@ -174,8 +202,17 @@ async function initDriver(): Promise<SqlDriver> {
       createdAt INTEGER NOT NULL
     )`
   )
-  await seedIfEmpty(d)
+  // El contenido de ejemplo se añade al registrar la primera cuenta sin datos locales.
   await ensureAuthTables(d)
+  await ensureColumn(d, 'ChatMsg', 'deliveryId TEXT')
+  await ensureColumn(d, 'PageEntry', 'stickerToken TEXT')
+  await d.batch([
+    ['CREATE UNIQUE INDEX IF NOT EXISTS chat_delivery ON ChatMsg(userId,bookId,deliveryId)', []],
+    ['CREATE INDEX IF NOT EXISTS chat_recent ON ChatMsg(bookId,id)', []],
+    ['CREATE INDEX IF NOT EXISTS entries_book ON PageEntry(bookId,pageNum)', []],
+    ['CREATE INDEX IF NOT EXISTS daily_score ON Score(userId,day)', []],
+    ['CREATE TABLE IF NOT EXISTS GuestImport(userId INTEGER PRIMARY KEY, bookId INTEGER NOT NULL, receipt TEXT NOT NULL UNIQUE)', []],
+  ])
   return d
 }
 
@@ -242,12 +279,16 @@ async function ensureAuthTables(d: SqlDriver): Promise<void> {
   await ensureColumn(d, 'Photo', 'bookId INTEGER NOT NULL DEFAULT 1')
   /* Fuente de los textos, paleta y fondo del libro, monedas de los juegos */
   await ensureColumn(d, 'PageEntry', "font TEXT NOT NULL DEFAULT ''")
+  /* Marco decorativo de cada foto (0 = sin marco; N = id del catálogo) */
+  await ensureColumn(d, 'PageEntry', 'marco INTEGER NOT NULL DEFAULT 0')
   await ensureColumn(d, 'AppUser', 'coins INTEGER NOT NULL DEFAULT 0')
   await ensureColumn(d, 'Settings', "palette TEXT NOT NULL DEFAULT 'rosa'")
   await ensureColumn(d, 'Settings', "bgStyle TEXT NOT NULL DEFAULT 'estrellas'")
   /* Icono de la app que se ve en el celular ('libro' | 'manos') */
   await ensureColumn(d, 'Settings', "iconTheme TEXT NOT NULL DEFAULT 'libro'")
-  /* Puntajes de los minijuegos y stickers comprados en la tienda */
+  /* Puntajes de los minijuegos y stickers comprados en la tienda.
+     coins = monedas que dio ese envío; day = «día local» del jugador
+     (YYYY-MM-DD) para saber CUÁNTAS monedas juntó HOY. */
   await d.run(
     `CREATE TABLE IF NOT EXISTS Score (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -257,6 +298,8 @@ async function ensureAuthTables(d: SqlDriver): Promise<void> {
       createdAt INTEGER NOT NULL
     )`
   )
+  await ensureColumn(d, 'Score', 'coins INTEGER NOT NULL DEFAULT 0')
+  await ensureColumn(d, 'Score', "day TEXT NOT NULL DEFAULT ''")
   await d.run(
     `CREATE TABLE IF NOT EXISTS OwnedItem (
       userId INTEGER NOT NULL,
@@ -265,7 +308,8 @@ async function ensureAuthTables(d: SqlDriver): Promise<void> {
       PRIMARY KEY (userId, itemId)
     )`
   )
-  /* Chat del libro (pestaña Personas): mensajes cortos entre los miembros */
+  /* Chat del libro (pestaña Personas): mensajes cortos entre los miembros.
+     kind = 'msg' (mensaje normal) | 'letter' (carta: texto largo con sobre) */
   await d.run(
     `CREATE TABLE IF NOT EXISTS ChatMsg (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -273,12 +317,38 @@ async function ensureAuthTables(d: SqlDriver): Promise<void> {
       userId INTEGER NOT NULL,
       name TEXT NOT NULL,
       text TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'msg',
       createdAt INTEGER NOT NULL
     )`
   )
+  await ensureColumn(d, 'ChatMsg', "kind TEXT NOT NULL DEFAULT 'msg'")
   /* Grupos de amigos: 1 = el libro acepta más miembros (el código se ve);
      al llegar a 4 o al cerrar el grupo vuelve a 0 (el código se esconde) */
   await ensureColumn(d, 'Book', 'groupOpen INTEGER NOT NULL DEFAULT 0')
+  /* Avisos push (Web Push / VAPID): cada navegador de la cuenta registra su
+     suscripción para recibir la notificación de una carta en segundo plano */
+  await d.run(
+    `CREATE TABLE IF NOT EXISTS PushSub (
+      userId INTEGER NOT NULL,
+      endpoint TEXT PRIMARY KEY,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      createdAt INTEGER NOT NULL
+    )`
+  )
+  /* Valores internos que deben sobrevivir (por ahora: las claves VAPID) */
+  await d.run(`CREATE TABLE IF NOT EXISTS Meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`)
+  /* Usos restantes de cada sticker del pack nuevo (1 anuncio = 3 usos).
+     El desbloqueo PERMANENTE de marcos va en OwnedItem ('marco-<n>'). */
+  await d.run(
+    `CREATE TABLE IF NOT EXISTS StickerUse (
+      userId INTEGER NOT NULL,
+      stickerId INTEGER NOT NULL,
+      uses INTEGER NOT NULL DEFAULT 0,
+      updatedAt INTEGER NOT NULL,
+      PRIMARY KEY (userId, stickerId)
+    )`
+  )
 }
 
 /* ---------- Contraseñas: scrypt con sal aleatoria ----------
@@ -644,7 +714,7 @@ async function assignBook(d: SqlDriver, code: string): Promise<{ bookId: number;
     return { bookId }
   }
   const claimed = (await d.all('SELECT COUNT(*) AS n FROM AppUser WHERE bookId = 1'))[0]
-  if (Number(claimed?.n ?? 0) === 0) {
+  if (Number(claimed?.n ?? 0) === 0 && !(await d.all('SELECT id FROM Book WHERE id=1 AND ownerId IS NOT NULL')).length) {
     const now = Date.now()
     await d.run('INSERT OR IGNORE INTO Book (id, inviteCode, ownerId, createdAt) VALUES (?, ?, NULL, ?)', [
       1,
@@ -805,8 +875,11 @@ async function oauthCallback(provider: string, req: Request, form: URLSearchPara
   return goErr('oauth')
 }
 
-/* Contenido de bienvenida para un libro nuevo (el mismo que el sembrado
-   inicial: la primera página explica el modo edición) */
+/* Al crear una cuenta SOLO se asegura la fila de ajustes del libro nuevo.
+   Las páginas de ejemplo se quitaron a propósito: ahora la app abre en modo
+   invitado y las páginas que la persona hizo ahí mismo SUBEN a la nube al
+   crear la cuenta (migración en el cliente). Un libro que empieza con
+   contenido de ejemplo haría que la migración se saltara por «no vacío». */
 async function seedBookContent(d: SqlDriver, bookId: number): Promise<void> {
   const now = Date.now()
   const exists = (await d.all('SELECT id FROM Settings WHERE id = ?', [bookId]))[0]
@@ -816,25 +889,6 @@ async function seedBookContent(d: SqlDriver, bookId: number): Promise<void> {
       [bookId, 'Nuestra Historia', 'Mi amor', 'Yo', now - 1 * 86400000, 3]
     )
   }
-  const hasEntries = (await d.all('SELECT COUNT(*) AS n FROM PageEntry WHERE bookId = ?', [bookId]))[0]
-  if (Number(hasEntries?.n ?? 0) > 0) return
-  const entries: Row[] = [
-    { pageNum: 0, type: 'sticker', content: 'heart-pink', x: 50, y: 13, width: 13, rotation: -8, size: 1, color: 'default' },
-    { pageNum: 0, type: 'text', content: '¡Nuestra historia\ncomienza aquí!', x: 50, y: 33, width: 76, rotation: -2, size: 6, color: 'pink' },
-    { pageNum: 0, type: 'text', content: 'Este libro guarda nuestros momentos: fotos, palabras y pequeños detalles que no quiero olvidar. Cada página es un pedacito de nosotros.', x: 50, y: 56, width: 76, rotation: 0, size: 3.4, color: 'ink' },
-    { pageNum: 0, type: 'text', content: 'Activa el modo edición (el lápiz) para escribir, subir fotos y decorar cualquier página.', x: 50, y: 76, width: 70, rotation: 0, size: 2.9, color: 'gold' },
-    { pageNum: 0, type: 'date', content: new Date(now).toISOString().slice(0, 10), x: 50, y: 91, width: 40, rotation: 0, size: 2.8, color: 'default' },
-  ]
-  for (const e of entries) {
-    await d.run(
-      'INSERT INTO PageEntry (pageNum, type, content, x, y, width, rotation, size, color, createdAt, bookId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        num(e.pageNum, 0), str(e.type, 'text'), str(e.content, ''),
-        num(e.x, 50), num(e.y, 50), num(e.width, 50), num(e.rotation, 0), num(e.size, 4),
-        str(e.color, 'ink'), now, bookId,
-      ]
-    )
-  }
 }
 
 /* Contenido inicial del libro. Se inserta solo si la base está vacía
@@ -842,7 +896,7 @@ async function seedBookContent(d: SqlDriver, bookId: number): Promise<void> {
    arrancan a la vez. */
 async function seedIfEmpty(d: SqlDriver): Promise<void> {
   try {
-    const cnt = await d.all('SELECT COUNT(*) AS n FROM PageEntry')
+    const cnt = await d.all('SELECT EXISTS(SELECT 1 FROM PageEntry) OR EXISTS(SELECT 1 FROM Settings) AS n')
     if (Number(cnt[0]?.n ?? 0) > 0) return
 
     const start = Date.now() - 152 * 24 * 3600 * 1000
@@ -947,6 +1001,7 @@ export const prisma = {
       const existing = (await d.all(`SELECT ${SETTINGS_COLS} FROM Settings WHERE id = ?`, [id]))[0]
       if (existing) {
         const upd = toStore(args.update ?? {})
+        if (!Object.keys(upd).length) return rowToSettings(toJs(existing) as Row)
         if (Object.keys(upd).length > 0) {
           const next = { ...existing, ...upd }
           await d.run(
@@ -1019,11 +1074,11 @@ export const prisma = {
       const d = await getDriver()
       const c = toStore(args.data)
       const info = await d.run(
-        'INSERT INTO PageEntry (pageNum, type, content, x, y, width, rotation, size, color, font, createdAt, bookId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO PageEntry (pageNum, type, content, x, y, width, rotation, size, color, font, marco, createdAt, bookId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           num(c.pageNum, 0), str(c.type, 'text'), str(c.content, ''),
           num(c.x, 50), num(c.y, 50), num(c.width, 50), num(c.rotation, 0), num(c.size, 4),
-          str(c.color, 'ink'), str(c.font, ''), num(c.createdAt, Date.now()), num(args.bookId, 1),
+          str(c.color, 'ink'), str(c.font, ''), num(c.marco, 0), num(c.createdAt, Date.now()), num(args.bookId, 1),
         ]
       )
       const row = (await d.all('SELECT * FROM PageEntry WHERE id = ?', [info.lastId]))[0]
@@ -1041,11 +1096,11 @@ export const prisma = {
       if (!cur) throw new Error(`PageEntry ${id} no existe`)
       const next = { ...cur, ...toStore(args.data) }
       await d.run(
-        'UPDATE PageEntry SET pageNum = ?, type = ?, content = ?, x = ?, y = ?, width = ?, rotation = ?, size = ?, color = ?, font = ? WHERE id = ?',
+        'UPDATE PageEntry SET pageNum = ?, type = ?, content = ?, x = ?, y = ?, width = ?, rotation = ?, size = ?, color = ?, font = ?, marco = ? WHERE id = ?',
         [
           num(next.pageNum, 0), str(next.type, 'text'), str(next.content, ''),
           num(next.x, 50), num(next.y, 50), num(next.width, 50), num(next.rotation, 0), num(next.size, 4),
-          str(next.color, 'ink'), str(next.font, ''), id,
+          str(next.color, 'ink'), str(next.font, ''), num(next.marco, 0), id,
         ]
       )
       const row = (await d.all('SELECT * FROM PageEntry WHERE id = ?', [id]))[0]
@@ -1143,7 +1198,14 @@ function needAuth() {
 /* ---------- TIENDA Y MINIJUEGOS ----------
    Los stickers «mascotas» se compran con monedas que se ganan jugando.
    Las monedas no valen dinero real: solo sirven dentro de la app. */
-const GAME_IDS = ['memoria', 'reflejos', 'corazones', 'mates', 'estrella', 'ppt']
+/* Juegos válidos: los 4 infinitos nuevos (bolitas, dulces, piezas, cruzada)
+   + los 6 viejos (por si un móvil con caché aún los manda) + «regalo» (las
+   monedas que traía el modo invitado cuando alguien crea su cuenta) */
+const GAME_IDS = [
+  'bolitas', 'dulces', 'piezas', 'cruzada',
+  'memoria', 'reflejos', 'corazones', 'mates', 'estrella', 'ppt',
+
+]
 const SHOP: Record<string, { cost: number }> = {
   gato: { cost: 120 }, rana: { cost: 120 }, pato: { cost: 120 },
   conejo: { cost: 180 }, oso: { cost: 180 }, cerdo: { cost: 180 },
@@ -1153,6 +1215,185 @@ const SHOP: Record<string, { cost: number }> = {
 const PAL_IDS = ['rosa', 'negro', 'rojo', 'morado', 'azul', 'menta', 'atardecer']
 const BG_IDS = ['estrellas', 'planetas', 'galaxia']
 const ICON_IDS = ['libro', 'manos']
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   AVISOS PUSH (Web Push + VAPID) — para las CARTAS en segundo plano
+
+   Cuando la pareja envía una carta y el otro NO está dentro de la app, el
+   navegador (la PWA instalada) muestra la notificación del sistema y, al
+   tocarla, abre el libro en la pestaña Personas.
+
+   Se implementa el protocolo estándar a mano con node:crypto (sin paquetes
+   externos, para seguir siendo un solo archivo):
+     - RFC 8292 (VAPID): firma ES256 con claves que se generan UNA vez y se
+       guardan en la tabla Meta.
+     - RFC 8291 (aes128gcm): el texto va cifrado con una clave que se deduce
+       con ECDH + HKDF de la suscripción del navegador.
+   Funciona en PWA instalada (Android: Chrome; iPhone/iPad: iOS 16.4+ con la
+   app instalada en la pantalla de inicio). El APK de Android usa FCM nativo:
+   mientras la app está ABIERTA ya avisa con LocalNotifications; el aviso con
+   la app cerrada llega por Web Push en el PWA y queda pendiente FCM nativo.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const PUSH_CONTACT = process.env.PUSH_CONTACT || 'mailto:avisos@nuestrahistoria.app'
+
+/* base64url (el que usan las suscripciones y los JWT) */
+function b64urlEnc(buf: Buffer): string {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+function b64urlDec(s: string): Buffer {
+  const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4))
+  return Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64')
+}
+
+/* Firma ES256: node da la firma en formato DER; los JWT la quieren en bruto
+   R‖S de 64 bytes. Este pequeño traductor convierte una en la otra. */
+function derToRawSig(der: Buffer): Buffer {
+  const pad = (b: Buffer): Buffer => {
+    if (b.length >= 32) return b.subarray(b.length - 32)
+    return Buffer.concat([Buffer.alloc(32 - b.length), b])
+  }
+  let i = 2
+  const rLen = der[i + 1]
+  const r = der.subarray(i + 2, i + 2 + rLen)
+  i += 2 + rLen
+  const sLen = der[i + 1]
+  const s = der.subarray(i + 2, i + 2 + sLen)
+  return Buffer.concat([pad(r), pad(s)])
+}
+
+interface VapidKeys {
+  publicB64u: string // la clave pública «sin comprimir» (0x04‖X‖Y) en base64url
+  privJwk: Record<string, string> // { kty, crv, d, x, y }
+}
+let vapidCache: VapidKeys | null = null
+
+/* Claves VAPID: la primera vez se generan y quedan guardadas en la base.
+   Así sobreviven a los reinicios y todos los servidores firman igual. */
+async function getVapidKeys(): Promise<VapidKeys> {
+  if (vapidCache) return vapidCache
+  const d = await getDriver()
+  const rows = await d.all("SELECT value FROM Meta WHERE key = 'vapid'")
+  if (rows.length) {
+    try {
+      const jwk = JSON.parse(str(rows[0].value, '')) as Record<string, string>
+      if (jwk && jwk.kty === 'EC' && jwk.d && jwk.x && jwk.y) {
+        const pub = Buffer.concat([Buffer.from([0x04]), b64urlDec(jwk.x), b64urlDec(jwk.y)])
+        vapidCache = { publicB64u: b64urlEnc(pub), privJwk: jwk }
+        return vapidCache
+      }
+    } catch {
+      /* dato dañado: se regenera abajo */
+    }
+  }
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const pubJwk = publicKey.export({ format: 'jwk' }) as Record<string, string>
+  const privJwk = privateKey.export({ format: 'jwk' }) as Record<string, string>
+  await d.run(
+    `INSERT INTO Meta (key, value) VALUES ('vapid', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    [JSON.stringify(privJwk)]
+  )
+  const pub = Buffer.concat([Buffer.from([0x04]), b64urlDec(privJwk.x), b64urlDec(privJwk.y)])
+  vapidCache = { publicB64u: b64urlEnc(pub), privJwk }
+  return vapidCache
+}
+
+/* Envía UNA notificación push. Devuelve el código HTTP del servidor de push
+   (200/201 = llegó; 404/410 = la suscripción ya no vale y se debe borrar). */
+async function sendWebPush(
+  sub: { endpoint: string; p256dh: string; auth: string },
+  payload: Record<string, unknown>
+): Promise<number> {
+  if (!/^https:\/\//.test(sub.endpoint)) return 400
+  const keys = await getVapidKeys()
+  const endpointUrl = new URL(sub.endpoint)
+
+  /* 1. VAPID: un JWT firmado con nuestra clave ES256 (válido 12 horas) */
+  const header = { typ: 'JWT', alg: 'ES256' }
+  const claims = {
+    aud: endpointUrl.origin,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: PUSH_CONTACT,
+  }
+  const signInput =
+    b64urlEnc(Buffer.from(JSON.stringify(header))) + '.' + b64urlEnc(Buffer.from(JSON.stringify(claims)))
+  const privKey = createPrivateKey({ key: keys.privJwk as never, format: 'jwk' })
+  const der = createSign('SHA256').update(signInput).sign(privKey)
+  const jwt = `${signInput}.${b64urlEnc(derToRawSig(der))}`
+
+  /* 2. Cifrar el contenido (RFC 8291, esquema aes128gcm) */
+  const uaPub = b64urlDec(sub.p256dh)
+  const authSecret = b64urlDec(sub.auth)
+  if (uaPub.length !== 65 || uaPub[0] !== 0x04 || authSecret.length < 16) return 400
+  const ecdh = createECDH('prime256v1')
+  ecdh.generateKeys()
+  const asPub = ecdh.getPublicKey()
+  const secret = ecdh.computeSecret(uaPub)
+  const ikm = Buffer.from(
+    hkdfSync(
+      'sha256',
+      secret,
+      authSecret,
+      Buffer.concat([Buffer.from('WebPush: info\0'), uaPub, asPub]),
+      32
+    )
+  )
+  const salt = randomBytes(16)
+  const cek = Buffer.from(hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16))
+  const nonce = Buffer.from(hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12))
+  const body = Buffer.concat([Buffer.from(JSON.stringify(payload)), Buffer.from([0x01])])
+  const cipher = createCipheriv('aes-128-gcm', cek, nonce)
+  const encrypted = Buffer.concat([cipher.update(body), cipher.final(), cipher.getAuthTag()])
+  const rsBuf = Buffer.alloc(4)
+  rsBuf.writeUInt32BE(4096)
+  const head = Buffer.concat([salt, rsBuf, Buffer.from([asPub.length]), asPub])
+
+  /* 3. Enviar */
+  const res = await fetch(sub.endpoint, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/octet-stream',
+      'content-encoding': 'aes128gcm',
+      ttl: '172800',
+      urgency: 'high',
+      authorization: `vapid t=${jwt}, k=${keys.publicB64u}`,
+    },
+    body: new Uint8Array(Buffer.concat([head, encrypted])),
+  })
+  return res.status
+}
+
+/* Avisa por push a TODOS los demás miembros del libro: «te envió una carta».
+   El texto lo arma el service worker del que recibe (en su idioma); aquí
+   viajan solo los datos. Si un endpoint ya no existe (404/410) se borra. */
+async function pushLetterToBook(bookId: number, fromUserId: number, fromName: string): Promise<void> {
+  const d = await getDriver()
+  const rows = await d.all(
+    `SELECT ps.endpoint, ps.p256dh, ps.auth FROM PushSub ps
+     JOIN AppUser u ON u.id = ps.userId
+     WHERE u.bookId = ? AND u.id != ?`,
+    [bookId, fromUserId]
+  )
+  if (!rows.length) return
+  const payload = {
+    kind: 'letter',
+    from: fromName,
+    url: '/?open=personas',
+    tag: `carta-${Date.now()}`,
+  }
+  for (const r of rows) {
+    const endpoint = str(r.endpoint, '')
+    try {
+      const st = await sendWebPush({ endpoint, p256dh: str(r.p256dh, ''), auth: str(r.auth, '') }, payload)
+      if (st === 400 || st === 404 || st === 410) {
+        await d.run('DELETE FROM PushSub WHERE endpoint = ?', [endpoint])
+      }
+    } catch {
+      /* red del servidor de push caída: se conserva la suscripción */
+    }
+  }
+}
 
 async function authPost(req: Request, action: string | undefined): Promise<NextResponse> {
   const d = await getDriver()
@@ -1193,6 +1434,7 @@ async function authPost(req: Request, action: string | undefined): Promise<NextR
         newInviteCode(),
       ])
     }
+    if (bookId === 1 && !b.hasGuest) await seedIfEmpty(d)
     await seedBookContent(d, bookId)
     return createSession(userId, req)
   }
@@ -1273,7 +1515,7 @@ async function authPost(req: Request, action: string | undefined): Promise<NextR
   if (action === 'delete-account') {
     const user = await getSessionUser(req)
     if (!user) return needAuth()
-    await d.run('DELETE FROM Session WHERE userId = ?', [user.id])
+    await d.batch(['Session','StickerUse','PushSub','GuestImport'].map(table => [`DELETE FROM ${table} WHERE userId = ?`, [user.id]]))
     await d.run('DELETE FROM Score WHERE userId = ?', [user.id])
     await d.run('DELETE FROM OwnedItem WHERE userId = ?', [user.id])
     await d.run('DELETE FROM ChatMsg WHERE userId = ?', [user.id])
@@ -1299,6 +1541,13 @@ export async function GET(req: Request, ctx: Ctx) {
       return NextResponse.json({ ok: checkEdit(req) })
     }
 
+    /* Clave pública VAPID para las notificaciones push (es pública: no hace
+       falta sesión para leerla) */
+    if (head === 'push' && id === 'vapid') {
+      const keys = await getVapidKeys()
+      return NextResponse.json({ publicKey: keys.publicB64u })
+    }
+
     /* ¿Qué plataformas de ingreso hay activas? (para pintar los botones) */
     if (head === 'auth' && id === 'providers') {
       return NextResponse.json(providerFlags())
@@ -1319,23 +1568,24 @@ export async function GET(req: Request, ctx: Ctx) {
       const user = await getSessionUser(req)
       if (!user) return needAuth()
       const bookId = user.bookId
-      const settings = await prisma.settings.upsert({
-        where: { id: bookId },
-        create: { id: bookId, startDate: new Date(Date.now() - 152 * 86400000) },
-        update: {},
-      })
-      const entries = await prisma.pageEntry.findMany({ bookId })
       const d = await getDriver()
-      const book = (await d.all('SELECT inviteCode, ownerId, groupOpen FROM Book WHERE id = ?', [bookId]))[0]
-      const members = await bookMembers(d, bookId)
+      const day = new URL(req.url).searchParams.get('day') ?? ''
+      const today = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0,10)
+      const [settings,entries,[book],members,[coinsRow],ownedRows,[todayRow]] = await Promise.all([
+        prisma.settings.upsert({where:{id:bookId},create:{id:bookId,startDate:new Date(Date.now()-152*86400000)},update:{}}),
+        prisma.pageEntry.findMany({bookId}),
+        d.all('SELECT inviteCode,ownerId,groupOpen FROM Book WHERE id=?',[bookId]),
+        bookMembers(d,bookId),
+        d.all('SELECT coins FROM AppUser WHERE id=?',[user.id]),
+        d.all('SELECT itemId FROM OwnedItem WHERE userId=?',[user.id]),
+        d.all('SELECT SUM(coins) AS s FROM Score WHERE userId=? AND day=?',[user.id,today]),
+      ])
       const partner = members.find(m => Number(m.id) !== user.id) ?? null
       /* El código se ve mientras la pareja no esté completa; y si el dueño
          abrió el grupo de amigos, también hasta llenarse (4 personas) */
       const groupOpen = Number(book?.groupOpen ?? 0) === 1
       const showCode = members.length < 2 || (groupOpen && members.length < 4)
       const code = showCode ? str(book?.inviteCode ?? '', '') : ''
-      const coinsRow = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
-      const ownedRows = await d.all('SELECT itemId FROM OwnedItem WHERE userId = ?', [user.id])
       const me = {
         username: user.username,
         displayName: user.displayName,
@@ -1344,6 +1594,7 @@ export async function GET(req: Request, ctx: Ctx) {
         inviteCode: code || null,
         isOwner: book ? Number(book.ownerId) === user.id : false,
         coins: num(coinsRow?.coins, 0),
+        today: Math.max(0, Number(todayRow?.s) || 0),
         owned: ownedRows.map(r => str(r.itemId, '')),
         members: members.map(m => str(m.displayName, '')),
       }
@@ -1367,17 +1618,33 @@ export async function GET(req: Request, ctx: Ctx) {
     }
 
     /* Chat del libro (pestaña Personas): últimos 80 mensajes */
+    if (head === 'chat' && id === 'events') {
+      const user = await getSessionUser(req)
+      if (!user) return needAuth()
+      return chatEvents(req,user.bookId)
+    }
     if (head === 'chat' && !id) {
       const user = await getSessionUser(req)
       if (!user) return needAuth()
       const d = await getDriver()
+      const version = new URL(req.url).searchParams.get('version')
+      if (version) {
+        const [v] = await d.all('SELECT MAX(id) AS latest,COUNT(*) AS n FROM (SELECT id FROM ChatMsg WHERE bookId=? ORDER BY id DESC LIMIT 80)',[user.bookId])
+        if (version === `${v.latest ?? 0}-${v.n}`) return new Response(null,{status:204})
+      }
       const rows = await d.all(
-        'SELECT id, userId, name, text, createdAt FROM ChatMsg WHERE bookId = ? ORDER BY id DESC LIMIT 80',
+        'SELECT id, userId, name, text, kind, createdAt FROM ChatMsg WHERE bookId = ? ORDER BY id DESC LIMIT 80',
         [user.bookId]
       )
       const messages = rows
         .reverse()
-        .map(r => ({ id: Number(r.id), name: str(r.name, ''), text: str(r.text, ''), mine: Number(r.userId) === user.id }))
+        .map(r => ({
+          id: Number(r.id),
+          name: str(r.name, ''),
+          text: str(r.text, ''),
+          kind: str(r.kind, 'msg') === 'letter' ? 'letter' : 'msg',
+          mine: Number(r.userId) === user.id,
+        }))
       return NextResponse.json({ messages })
     }
 
@@ -1424,6 +1691,20 @@ export async function GET(req: Request, ctx: Ctx) {
       })
     }
 
+    /* Desbloqueos de esta cuenta: marcos de foto (permanentes) y usos
+       restantes de stickers del pack nuevo */
+    if (head === 'unlocks' && !id) {
+      const u2 = await getSessionUser(req)
+      if (!u2) return needAuth()
+      const d = await getDriver()
+      const rows = await d.all("SELECT itemId FROM OwnedItem WHERE userId = ? AND itemId LIKE 'marco-%'", [u2.id])
+      const marcos = rows.map(r => Number(String(r.itemId).slice(6))).filter(n2 => Number.isFinite(n2) && n2 > 0)
+      const sus = await d.all('SELECT stickerId, uses FROM StickerUse WHERE userId = ?', [u2.id])
+      const stickers: Record<string, number> = {}
+      for (const r of sus) stickers[String(r.stickerId)] = Math.max(0, num(r.uses, 0))
+      return NextResponse.json({ ok: true, marcos, stickers })
+    }
+
     return fail('not found', 404)
   } catch (e) {
     console.error('[api GET]', e)
@@ -1452,20 +1733,29 @@ export async function POST(req: Request, ctx: Ctx) {
     const user = await getSessionUser(req)
     if (!user) return needAuth()
 
-    /* Monedas y minijuegos: se puede jugar sin la palabra secreta de edición */
+    /* Monedas y minijuegos: se puede jugar sin la palabra secreta de edición.
+       Devuelve también cuántas monedas juntó HOY (el navegador manda su día
+       local YYYY-MM-DD para que «hoy» sea el día de CADA jugador). */
     if (head === 'games' && id === 'score') {
       const b = await req.json().catch(() => null)
       const game = typeof b?.game === 'string' ? b.game : ''
+      /* Juegos infinitos: la sesión puede durar largo y juntar muchos puntos,
+         así que el tope de monedas por envío sube de 100 a 600 (cada 10 puntos
+         = 1 moneda). Puntaje 0 no da nada. */
       const score = Math.max(0, Math.min(100000, Math.floor(Number(b?.score) || 0)))
+      const day = typeof b?.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.day) ? b.day : new Date().toISOString().slice(0, 10)
       if (!GAME_IDS.includes(game)) return fail('bad request')
-      const coins = Math.max(2, Math.min(100, Math.round(score / 10)))
+      const coins = score > 0 ? Math.max(2, Math.min(600, Math.round(score / 10))) : 0
       const d = await getDriver()
-      await d.run('INSERT INTO Score (userId, game, score, createdAt) VALUES (?, ?, ?, ?)', [
-        user.id, game, score, Date.now(),
+      await d.batch([
+        ['INSERT INTO Score (userId, game, score, coins, day, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+        [user.id, game, score, coins, day, Date.now()]],
+        ['UPDATE AppUser SET coins = coins + ? WHERE id = ?', [coins, user.id]],
       ])
-      await d.run('UPDATE AppUser SET coins = coins + ? WHERE id = ?', [coins, user.id])
       const row = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
-      return NextResponse.json({ ok: true, coins, total: num(row?.coins, 0) })
+      const todayRow = (await d.all('SELECT SUM(coins) AS s FROM Score WHERE userId = ? AND day = ?', [user.id, day]))[0]
+      const today = Math.max(0, Number(todayRow?.s) || 0)
+      return NextResponse.json({ ok: true, coins, total: num(row?.coins, 0), today })
     }
 
     /* Comprar un sticker de la tienda con monedas */
@@ -1473,39 +1763,150 @@ export async function POST(req: Request, ctx: Ctx) {
       const b = await req.json().catch(() => null)
       const itemId = typeof b?.itemId === 'string' ? b.itemId : ''
       const item = SHOP[itemId]
-      if (!item) return fail('bad request')
+      if (!Object.hasOwn(SHOP, itemId)) return fail('bad request')
       const d = await getDriver()
-      const already = await d.all('SELECT 1 AS x FROM OwnedItem WHERE userId = ? AND itemId = ?', [user.id, itemId])
-      if (already.length) return NextResponse.json({ ok: true, already: true })
-      const row = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
-      if (num(row?.coins, 0) < item.cost) return fail('no-coins', 402)
-      await d.run('UPDATE AppUser SET coins = coins - ? WHERE id = ?', [item.cost, user.id])
-      await d.run('INSERT OR IGNORE INTO OwnedItem (userId, itemId, createdAt) VALUES (?, ?, ?)', [user.id, itemId, Date.now()])
+      // changes() corresponde al INSERT anterior en la misma transacción.
+      await d.batch([
+        [`INSERT OR IGNORE INTO OwnedItem(userId,itemId,createdAt)
+          SELECT id,?,? FROM AppUser WHERE id=? AND coins>=?`, [itemId,Date.now(),user.id,item.cost]],
+        ['UPDATE AppUser SET coins=coins-? WHERE id=? AND changes()=1', [item.cost,user.id]],
+      ])
+      if (!(await d.all('SELECT 1 FROM OwnedItem WHERE userId=? AND itemId=?',[user.id,itemId])).length) return fail('no-coins',402)
       const after = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
       return NextResponse.json({ ok: true, total: num(after?.coins, 0) })
     }
 
-    /* Mensaje al chat del libro (pestaña Personas): no necesita palabra secreta */
+    /* Gastar monedas dentro de un juego (potenciadores del match-3).
+       Descuenta «n» monedas de la cuenta y devuelve el total restante. */
+    if (head === 'games' && id === 'spend') {
+      const b = await req.json().catch(() => null)
+      const n = b?.n
+      if (!Number.isInteger(n) || n < 1 || n > 200) return fail('bad request')
+      const d = await getDriver()
+      const paid = await d.run('UPDATE AppUser SET coins=coins-? WHERE id=? AND coins>=?', [n,user.id,n])
+      if (!paid.changes) return fail('no-coins',402)
+      const after = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
+      return NextResponse.json({ ok: true, total: num(after?.coins, 0) })
+    }
+
+    /* Desbloqueos por anuncio: marcos de foto (permanente, OwnedItem) y
+       usos de stickers del pack (1 anuncio = 3 usos, StickerUse).
+       action: 'ad' (otorga) | 'use' (descuenta 1 uso de un sticker). */
+    if (head === 'unlocks') {
+      const b = await req.json().catch(() => null)
+      const action = b?.action === 'use' ? 'use' : 'ad'
+      const kind = b?.kind === 'sticker' ? 'sticker' : 'marco'
+      const idN = b?.id
+      if (!Number.isInteger(idN) || (kind === 'marco' ? idN < 1 || idN > 205 : idN < 206 || idN > 305)) return fail('bad request')
+      const d = await getDriver()
+      if (kind === 'marco') {
+        if (action === 'ad') {
+          await d.run('INSERT OR IGNORE INTO OwnedItem (userId, itemId, createdAt) VALUES (?, ?, ?)', [user.id, `marco-${idN}`, Date.now()])
+        }
+        const rows = await d.all("SELECT itemId FROM OwnedItem WHERE userId = ? AND itemId LIKE 'marco-%'", [user.id])
+        const marcos = rows.map(r => Number(String(r.itemId).slice(6))).filter(n2 => Number.isFinite(n2) && n2 > 0)
+        return NextResponse.json({ ok: true, marcos })
+      }
+      /* sticker */
+      if (action === 'ad') {
+        await d.run(
+          `INSERT INTO StickerUse (userId, stickerId, uses, updatedAt) VALUES (?, ?, 3, ?)
+           ON CONFLICT(userId, stickerId) DO UPDATE SET uses = 3, updatedAt = ?`,
+          [user.id, idN, Date.now(), Date.now()]
+        )
+      } else {
+        await d.run(
+          'UPDATE StickerUse SET uses = MAX(0, uses - 1), updatedAt = ? WHERE userId = ? AND stickerId = ?',
+          [Date.now(), user.id, idN]
+        )
+      }
+      const row = (await d.all('SELECT uses FROM StickerUse WHERE userId = ? AND stickerId = ?', [user.id, idN]))[0]
+      return NextResponse.json({ ok: true, uses: Math.max(0, num(row?.uses, 0)) })
+    }
+
+    /* Mensaje o CARTA al chat del libro (pestaña Personas): no necesita palabra secreta.
+       La carta admite texto más largo (2000) y llega con sobre y aviso al otro.
+       Si es CARTA, además salta el aviso push a los que NO están dentro de la
+       app (el navegador/PWA la muestra en segundo plano). */
     if (head === 'chat' && !id) {
       const b = await req.json().catch(() => null)
-      const text = typeof b?.text === 'string' ? b.text.trim().slice(0, 500) : ''
+      const kind = b?.kind === 'letter' ? 'letter' : 'msg'
+      const text = typeof b?.text === 'string' ? b.text.trim().slice(0, kind === 'letter' ? 2000 : 500) : ''
       if (!text) return fail('bad request')
       const d = await getDriver()
-      await d.run('INSERT INTO ChatMsg (bookId, userId, name, text, createdAt) VALUES (?, ?, ?, ?, ?)', [
-        user.bookId, user.id, user.displayName, text, Date.now(),
+      if (b.bookId !== undefined && (b.bookId !== user.bookId || b.username !== user.username)) return fail('account changed',409)
+      const deliveryId = b.deliveryId ?? null
+      if (deliveryId !== null && !/^[a-f0-9-]{36}$/i.test(deliveryId)) return fail('bad delivery')
+      const sent = await d.run('INSERT OR IGNORE INTO ChatMsg (bookId,userId,name,text,kind,createdAt,deliveryId) VALUES (?,?,?,?,?,?,?)', [
+        user.bookId,user.id,user.displayName,text,kind,Date.now(),deliveryId,
       ])
+      if (sent.changes) chatListeners.get(user.bookId)?.forEach(notify => notify())
+      if (sent.changes && kind === 'letter') {
+        try {
+          await pushLetterToBook(user.bookId, user.id, user.displayName)
+        } catch (e) {
+          console.error('[push] carta:', e)
+        }
+      }
+      return NextResponse.json({ ok: true })
+    }
+
+    /* Registrar o quitar una suscripción push de ESTE navegador (no edita el
+       libro, por eso va antes de la palabra secreta) */
+    if (head === 'push' && id === 'subscribe') {
+      const b = await req.json().catch(() => null)
+      const endpoint = typeof b?.endpoint === 'string' && /^https:\/\//.test(b.endpoint) ? b.endpoint : ''
+      if (!endpoint) return fail('bad request')
+      const d = await getDriver()
+      if (b?.remove) {
+        await d.run('DELETE FROM PushSub WHERE userId = ? AND endpoint = ?', [user.id, endpoint])
+        return NextResponse.json({ ok: true })
+      }
+      const p256dh = typeof b?.keys?.p256dh === 'string' ? b.keys.p256dh : ''
+      const auth = typeof b?.keys?.auth === 'string' ? b.keys.auth : ''
+      if (!p256dh || !auth) return fail('bad request')
+      await d.run(
+        `INSERT INTO PushSub (userId, endpoint, p256dh, auth, createdAt) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(endpoint) DO UPDATE SET userId = excluded.userId, p256dh = excluded.p256dh, auth = excluded.auth`,
+        [user.id, endpoint, p256dh, auth, Date.now()]
+      )
       return NextResponse.json({ ok: true })
     }
 
     if (!checkEdit(req)) return fail('Se necesita la palabra secreta para editar', 401)
+    if (head === 'guest-import') return await importGuest(req,user)
     /* Agregar un elemento (texto, foto ya subida, sticker o fecha) */
     if (head === 'entries') {
       const b = await req.json().catch(() => null)
-      const TYPES = ['text', 'photo', 'sticker', 'date']
+      const TYPES = ['text', 'photo', 'sticker', 'date', 'pagemarco']
       if (!b || !TYPES.includes(b.type)) return fail('bad request')
       const clampNum = (v: unknown, min: number, max: number, dflt: number) => {
         const n = typeof v === 'number' && isFinite(v) ? v : dflt
         return Math.min(max, Math.max(min, n))
+      }
+      // El mismo lote inserta el sticker y descuenta el uso. La restricción
+      // NOT NULL impide crear una entrada si se agotó el saldo entre dos toques.
+      if (b.type === 'sticker' && /^p[0-9]+$/.test(b.content)) {
+        const stickerId = Number(b.content.slice(1))
+        if (stickerId >= 221 && stickerId <= 305) {
+          const d = await getDriver()
+          const token = randomUUID()
+          const page = Math.max(0,Math.floor(Number(b.pageNum)||0))
+          const now = Date.now()
+          try {
+            await d.batch([
+              ['UPDATE StickerUse SET uses=uses-1,updatedAt=? WHERE userId=? AND stickerId=? AND uses>0',[now,user.id,stickerId]],
+              [`INSERT INTO PageEntry(pageNum,type,content,x,y,width,rotation,size,color,createdAt,bookId,stickerToken)
+                VALUES(?,'sticker',CASE WHEN changes()=1 THEN ? END,50,50,16,0,1,'default',?,?,?)`,
+                [page,b.content,now,user.bookId,token]],
+            ])
+          } catch (err) {
+            if (String(err).includes('NOT NULL')) return fail('no-uses',409)
+            throw err
+          }
+          const [row] = await d.all('SELECT p.*,s.uses AS remainingUses FROM PageEntry p JOIN StickerUse s ON s.userId=? AND s.stickerId=? WHERE p.bookId=? AND p.stickerToken=?',[user.id,stickerId,user.bookId,token])
+          return NextResponse.json(toJs(row))
+        }
       }
       const entry = await prisma.pageEntry.create({
         data: {
@@ -1519,6 +1920,7 @@ export async function POST(req: Request, ctx: Ctx) {
           size: clampNum(b.size, 1.4, 9, 4),
           color: typeof b.color === 'string' ? b.color.slice(0, 20) : 'ink',
           font: typeof b.font === 'string' ? b.font.slice(0, 12) : '',
+          marco: Math.max(0, Math.min(999, Math.floor(Number(b.marco) || 0))),
         },
         bookId: user.bookId,
       })
@@ -1567,6 +1969,14 @@ export async function POST(req: Request, ctx: Ctx) {
       const bytes = new Uint8Array(await f.arrayBuffer())
       if (bytes.length > 10 * 1024 * 1024) return fail('file too large', 413)
       const mime = f.type && /^image\/(jpeg|png|webp)$/.test(f.type) ? f.type : 'image/jpeg'
+      if (form.get('guestImport') === '1') {
+        if (form.get('bookId') !== String(user.bookId) || form.get('username') !== user.username) return fail('account changed',409)
+        const hash = createHash('sha256').update(`${user.bookId}:${user.id}:${mime}:`).update(bytes).digest('hex')
+        const id = [hash.slice(0,8),hash.slice(8,12),hash.slice(12,16),hash.slice(16,20),hash.slice(20,32)].join('-')
+        const d = await getDriver()
+        await d.run('INSERT OR IGNORE INTO Photo(id,mime,data,createdAt,bookId) VALUES(?,?,?,?,?)',[id,mime,bytes,Date.now(),user.bookId])
+        return NextResponse.json({url: `/api/photos/${id}`})
+      }
       const id = randomUUID()
       await prisma.photo.create({ id, mime, data: bytes, bookId: user.bookId })
       return NextResponse.json({ url: `/api/photos/${id}` })
@@ -1611,6 +2021,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
       const size = clampNum(b.size, 1.4, 9); if (size !== undefined) data.size = size
       if (typeof b.color === 'string') data.color = b.color.slice(0, 20)
       if (typeof b.font === 'string') data.font = b.font.slice(0, 12)
+      if (b.marco !== undefined) data.marco = Math.max(0, Math.min(999, Math.floor(Number(b.marco) || 0)))
 
       const entry = await prisma.pageEntry.update({ where: { id: numId }, data })
       return NextResponse.json(entry)
@@ -1668,4 +2079,94 @@ export async function DELETE(req: Request, ctx: Ctx) {
     console.error('[api DELETE]', e)
     return fail('Error interno', 500)
   }
+}
+
+
+// Una sola transacción publica el libro. Las fotos se preparan por separado
+// para no enviar todas las imágenes en una única petición.
+async function importGuest(req: Request, user: SessionUser) {
+  const b = await req.json().catch(() => null)
+  const {id,bookId,username} = user
+  if (!b || b.bookId !== bookId || b.username !== username) return fail('account changed',409)
+  const {settings: st, entries, coins, owned, frames, stickers, day} = b
+  const date = Date.parse(st?.startDate?.slice?.(0,10) + 'T12:00:00Z')
+  if (!st || !Number.isFinite(date) || !Number.isInteger(st.totalSheets) || st.totalSheets < 1 || st.totalSheets > 40 ||
+      ![st.title,st.name1,st.name2].every(v => typeof v === 'string' && v.length <= 80) ||
+      !PAL_IDS.includes(st.palette) || !BG_IDS.includes(st.bgStyle) || !ICON_IDS.includes(st.iconTheme) ||
+      !Array.isArray(entries) || !Array.isArray(owned) || !Array.isArray(frames) || !stickers ||
+      !Number.isSafeInteger(coins) || coins < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail('bad import')
+  const d = await getDriver()
+  const receipt = createHash('sha256').update(JSON.stringify({...b,day:undefined})).digest('hex')
+  const confirmed = async () => (await d.all('SELECT receipt FROM GuestImport WHERE userId=? AND bookId=?',[id,bookId]))[0]?.receipt === receipt
+  const ok = () => NextResponse.json({ok:true, count:entries.length, bookId})
+  if (await confirmed()) return ok()
+  const now = Date.now()
+  // Un libro que dejó de estar vacío provoca un fallo NOT NULL y revierte todo el lote.
+  const steps: Statement[] = [
+    [`INSERT INTO GuestImport(userId,bookId,receipt) VALUES(?,?,
+      CASE WHEN NOT EXISTS(SELECT 1 FROM PageEntry WHERE bookId=?)
+        AND EXISTS(SELECT 1 FROM Settings WHERE id=?)
+        AND EXISTS(SELECT 1 FROM AppUser WHERE id=? AND bookId=?) THEN ? END)`,[id,bookId,bookId,bookId,id,bookId,receipt]],
+    ['UPDATE Settings SET title=?,name1=?,name2=?,startDate=?,totalSheets=?,palette=?,bgStyle=?,iconTheme=? WHERE id=?',
+      [st.title,st.name1,st.name2,date,st.totalSheets,st.palette,st.bgStyle,st.iconTheme,bookId]],
+  ]
+  for (const e of entries) {
+    if (!e || !['text','date','photo','pagemarco','sticker'].includes(e.type) ||
+        typeof e.content !== 'string' || e.content.length > 2000 ||
+        !Number.isInteger(e.pageNum) || e.pageNum < 0 || e.pageNum > 2*st.totalSheets ||
+        ![e.x,e.y,e.width,e.rotation,e.size].every(Number.isFinite) ||
+        typeof e.color !== 'string' || typeof (e.font ?? '') !== 'string' ||
+        !Number.isInteger(e.marco ?? 0) || (e.marco ?? 0)<0 || (e.marco ?? 0)>205) return fail('bad entry')
+    if (e.type === 'photo' && !/^\/api\/photos\/[a-f0-9-]{36}$/.test(e.content)) return fail('bad photo')
+    const content = e.type === 'photo' ? "(SELECT '/api/photos/' || id FROM Photo WHERE id=? AND bookId=?)" : '?'
+    steps.push([`INSERT INTO PageEntry(pageNum,type,content,x,y,width,rotation,size,color,font,marco,createdAt,bookId)
+      VALUES(?,?,${content},?,?,?,?,?,?,?,?,?,?)`,[e.pageNum,e.type,...(e.type==='photo'?[e.content.slice(12),bookId]:[e.content]),
+      e.x,e.y,e.width,e.rotation,e.size,e.color,e.font ?? '',e.marco ?? 0,now,bookId]])
+  }
+  if (coins) steps.push(['UPDATE AppUser SET coins=coins+? WHERE id=?',[coins,id]],
+    ["INSERT INTO Score(userId,game,score,coins,day,createdAt) VALUES(?,'regalo',0,?,?,?)",[id,coins,day,now]])
+  if (owned.some(x => !Object.hasOwn(SHOP,x)) || frames.some(x => !Number.isInteger(x) || x<1 || x>205)) return fail('bad items')
+  for (const item of new Set([...owned,...frames.map(n => 'marco-'+n)])) {
+    steps.push(['INSERT OR IGNORE INTO OwnedItem(userId,itemId,createdAt) VALUES(?,?,?)',[id,item,now]])
+  }
+  for (const [key,uses] of Object.entries(stickers)) {
+    if (!Number.isInteger(+key) || +key<206 || +key>305 || typeof uses !== 'number' || !Number.isInteger(uses) || uses<0 || uses>3) return fail('bad sticker')
+    steps.push([`INSERT INTO StickerUse(userId,stickerId,uses,updatedAt) VALUES(?,?,?,?)
+      ON CONFLICT(userId,stickerId) DO UPDATE SET uses=MAX(uses,excluded.uses),updatedAt=excluded.updatedAt`,[id,+key,uses,now]])
+  }
+  try { await d.batch(steps) } catch (err) {
+    if (await confirmed()) return ok()
+    if (!String(err).includes('constraint')) console.error('[guest-import]',err)
+    return fail('import not committed',409)
+  }
+  return ok()
+}
+
+// Solo avisa de cambios. Los mensajes se leen siempre con la sesión vigente.
+// En despliegues con varias instancias el cliente también consulta la versión.
+const chatListeners = new Map<number,Set<() => void>>()
+function chatEvents(req: Request, bookId: number) {
+  let finish = () => {}
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const enc = new TextEncoder()
+      const listeners = chatListeners.get(bookId) ?? new Set<() => void>()
+      chatListeners.set(bookId,listeners)
+      const notify = () => controller.enqueue(enc.encode('data: refresh\n\n'))
+      listeners.add(notify)
+      controller.enqueue(enc.encode('retry: 1500\n: ready\n\n'))
+      const timer = setTimeout(() => finish(), 25000)
+      finish = () => {
+        if (!listeners.delete(notify)) return
+        clearTimeout(timer)
+        req.signal.removeEventListener('abort',finish)
+        if (!listeners.size) chatListeners.delete(bookId)
+        try { controller.close() } catch {}
+      }
+      req.signal.addEventListener('abort',finish,{once:true})
+      if (req.signal.aborted) finish()
+    },
+    cancel() { finish() },
+  })
+  return new Response(stream,{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}})
 }
