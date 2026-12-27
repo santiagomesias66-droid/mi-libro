@@ -10,6 +10,10 @@ const config: CapacitorConfig = {
   server: {
     url: 'https://mi-libro-nine.vercel.app',
     cleartext: false,
+    // Si no hay internet (o la web no responde), se muestra ESTA página
+    // guardada dentro de la app — en lugar del feo error del robot verde
+    // de Android. Tiene botón de reintentar y se reconecta sola.
+    errorPath: 'error.html',
     // Permite navegar dentro de la app (por ejemplo, el futuro inicio de
     // sesion con Google/Facebook/Microsoft).
     allowNavigation: ['*']
