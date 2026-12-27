@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Nuestra Historia — sin conexión</title>
+  <style>
+    /* Página de emergencia cuando NO hay internet (o la web no responde).
+       Vive dentro de la app: por eso todo (dibujo, colores, botón) va aquí
+       adentro y no depende de descargar nada. */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background: radial-gradient(1200px 700px at 50% -10%, #2a1040 0%, #0b0416 55%, #07020f 100%);
+      color: #fff;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 24px;
+      -webkit-user-select: none; user-select: none;
+    }
+    .card { max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .logo { width: 96px; height: 96px; animation: flotar 3.2s ease-in-out infinite; filter: drop-shadow(0 6px 22px rgba(255, 79, 139, 0.45)); }
+    @keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px) scale(1.03); } }
+    h1 { font-size: 26px; font-weight: 700; color: #ff9db8; letter-spacing: 0.5px; }
+    p { font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, 0.78); }
+    .estado { font-size: 12.5px; color: rgba(255, 255, 255, 0.5); min-height: 18px; }
+    button {
+      margin-top: 6px; min-height: 48px; padding: 0 34px;
+      border: none; border-radius: 999px;
+      background: linear-gradient(180deg, #ff5f97, #e13a78);
+      color: #fff; font-size: 15.5px; font-weight: 800; letter-spacing: 0.3px;
+      cursor: pointer; box-shadow: 0 6px 22px rgba(225, 58, 120, 0.45);
+    }
+    button:active { transform: scale(0.97); }
+    .puntos { display: flex; gap: 7px; margin-top: 2px; }
+    .puntos span { width: 8px; height: 8px; border-radius: 50%; background: #ff5f97; opacity: 0.25; animation: latido 1.4s ease-in-out infinite; }
+    .puntos span:nth-child(2) { animation-delay: 0.2s; }
+    .puntos span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes latido { 0%, 100% { opacity: 0.2; transform: scale(1); } 50% { opacity: 1; transform: scale(1.25); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <!-- Logo dibujado a mano: el libro rosa con corazón, igual que el icono -->
+    <svg class="logo" viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="port" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ff7ba6" />
+          <stop offset="1" stop-color="#e13a78" />
+        </linearGradient>
+      </defs>
+      <path d="M14 26c0-8 6-12 13-12h27v90H27c-7 0-13-4-13-12z" fill="url(#port)" />
+      <path d="M106 26c0-8-6-12-13-12H66v90h27c7 0 13-4 13-12z" fill="url(#port)" opacity="0.88" />
+      <path d="M60 14v90" stroke="#ffd1dc" stroke-width="3" stroke-linecap="round" />
+      <path d="M60 58C52 51 46 45.5 46 39.6 46 34.9 49.6 32 53.6 32c2.8 0 5 1.6 6.4 3.8C61.4 33.6 63.6 32 66.4 32c4 0 7.6 2.9 7.6 7.6 0 5.9-6 11.4-14 18.4z" fill="#fff" opacity="0.95" />
+    </svg>
+    <h1>El cielo está en pausa</h1>
+    <p>No pudimos llegar a las estrellas. Revisa tu conexión a internet (Wi-Fi o datos) y vuelve a intentarlo: tu libro está a salvo.</p>
+    <div class="puntos"><span></span><span></span><span></span></div>
+    <p class="estado" id="estado">Buscando conexión…</p>
+    <button onclick="reintentar()">Volver a intentarlo</button>
+  </div>
+  <script>
+    var intentos = 0;
+    function reintentar() { location.reload(); }
+    function chequear() {
+      var s = document.getElementById('estado');
+      if (!navigator.onLine) { s.textContent = 'Sin internet todavía…'; return; }
+      s.textContent = '¡Hay internet! Abriendo tu libro…';
+      setTimeout(reintentar, 600);
+    }
+    setInterval(chequear, 5000);
+    chequear();
+  </script>
+</body>
+</html>

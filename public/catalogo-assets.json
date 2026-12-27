@@ -1,0 +1,4687 @@
+[
+ {
+  "id": 1,
+  "file": "marco-001.webp",
+  "mask": "marco-001-mascara.webp",
+  "w": 300,
+  "h": 188,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1527,
+   0.2317,
+   0.855,
+   0.7805
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 2,
+  "file": "marco-002.webp",
+  "mask": "marco-002-mascara.webp",
+  "w": 300,
+  "h": 189,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1385,
+   0.2317,
+   0.8538,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 3,
+  "file": "marco-003.webp",
+  "mask": "marco-003-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1385,
+   0.2125,
+   0.8615,
+   0.775
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 4,
+  "file": "marco-004.webp",
+  "mask": "marco-004-mascara.webp",
+  "w": 300,
+  "h": 195,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1328,
+   0.241,
+   0.8672,
+   0.7831
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 5,
+  "file": "marco-005.webp",
+  "mask": "marco-005-mascara.webp",
+  "w": 300,
+  "h": 188,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1374,
+   0.2317,
+   0.8626,
+   0.7805
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 6,
+  "file": "marco-006.webp",
+  "mask": "marco-006-mascara.webp",
+  "w": 300,
+  "h": 224,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1385,
+   0.3402,
+   0.8538,
+   0.8041
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 7,
+  "file": "marco-007.webp",
+  "mask": "marco-007-mascara.webp",
+  "w": 300,
+  "h": 181,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.145,
+   0.2025,
+   0.855,
+   0.7722
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 8,
+  "file": "marco-008.webp",
+  "mask": "marco-008-mascara.webp",
+  "w": 300,
+  "h": 189,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1385,
+   0.2317,
+   0.8615,
+   0.7683
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 9,
+  "file": "marco-009.webp",
+  "mask": "marco-009-mascara.webp",
+  "w": 300,
+  "h": 223,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1328,
+   0.3474,
+   0.8672,
+   0.8105
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 10,
+  "file": "marco-010.webp",
+  "mask": "marco-010-mascara.webp",
+  "w": 300,
+  "h": 223,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1318,
+   0.3333,
+   0.8682,
+   0.8021
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 11,
+  "file": "marco-011.webp",
+  "mask": "marco-011-mascara.webp",
+  "w": 300,
+  "h": 217,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1385,
+   0.3191,
+   0.8615,
+   0.7979
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 12,
+  "file": "marco-012.webp",
+  "mask": "marco-012-mascara.webp",
+  "w": 300,
+  "h": 189,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1385,
+   0.2195,
+   0.8538,
+   0.7683
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 13,
+  "file": "marco-013.webp",
+  "mask": "marco-013-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1318,
+   0.2125,
+   0.8605,
+   0.775
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 14,
+  "file": "marco-014.webp",
+  "mask": "marco-014-mascara.webp",
+  "w": 300,
+  "h": 218,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.125,
+   0.3226,
+   0.8672,
+   0.8172
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 15,
+  "file": "marco-015.webp",
+  "mask": "marco-015-mascara.webp",
+  "w": 300,
+  "h": 213,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.145,
+   0.3226,
+   0.8626,
+   0.8065
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 16,
+  "file": "marco-016.webp",
+  "mask": "marco-016-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.145,
+   0.2222,
+   0.855,
+   0.7778
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 17,
+  "file": "marco-017.webp",
+  "mask": "marco-017-mascara.webp",
+  "w": 300,
+  "h": 206,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.2955,
+   0.8672,
+   0.8068
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 18,
+  "file": "marco-018.webp",
+  "mask": "marco-018-mascara.webp",
+  "w": 300,
+  "h": 209,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.2921,
+   0.8672,
+   0.7978
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 19,
+  "file": "marco-019.webp",
+  "mask": "marco-019-mascara.webp",
+  "w": 300,
+  "h": 208,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1385,
+   0.2889,
+   0.8615,
+   0.7889
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 20,
+  "file": "marco-020.webp",
+  "mask": "marco-020-mascara.webp",
+  "w": 300,
+  "h": 207,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.2697,
+   0.8682,
+   0.7978
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 21,
+  "file": "marco-021.webp",
+  "mask": "marco-021-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.1875,
+   0.8605,
+   0.775
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 22,
+  "file": "marco-022.webp",
+  "mask": "marco-022-mascara.webp",
+  "w": 300,
+  "h": 198,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.2588,
+   0.8682,
+   0.7882
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 23,
+  "file": "marco-023.webp",
+  "mask": "marco-023-mascara.webp",
+  "w": 300,
+  "h": 199,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.2588,
+   0.8672,
+   0.7882
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 24,
+  "file": "marco-024.webp",
+  "mask": "marco-024-mascara.webp",
+  "w": 300,
+  "h": 190,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.2222,
+   0.8672,
+   0.7778
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 25,
+  "file": "marco-025.webp",
+  "mask": "marco-025-mascara.webp",
+  "w": 300,
+  "h": 193,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1318,
+   0.2169,
+   0.8605,
+   0.759
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 26,
+  "file": "marco-026.webp",
+  "mask": "marco-026-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.225,
+   0.8605,
+   0.7875
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 27,
+  "file": "marco-027.webp",
+  "mask": "marco-027-mascara.webp",
+  "w": 300,
+  "h": 188,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1473,
+   0.2222,
+   0.8605,
+   0.7778
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 28,
+  "file": "marco-028.webp",
+  "mask": "marco-028-mascara.webp",
+  "w": 300,
+  "h": 187,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1385,
+   0.2222,
+   0.8615,
+   0.7778
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 29,
+  "file": "marco-029.webp",
+  "mask": "marco-029-mascara.webp",
+  "w": 300,
+  "h": 192,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.2195,
+   0.8672,
+   0.7683
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 30,
+  "file": "marco-030.webp",
+  "mask": "marco-030-mascara.webp",
+  "w": 300,
+  "h": 187,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1308,
+   0.2222,
+   0.8615,
+   0.7778
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 31,
+  "file": "marco-031.webp",
+  "mask": "marco-031-mascara.webp",
+  "w": 300,
+  "h": 179,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.1818,
+   0.8605,
+   0.7662
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 32,
+  "file": "marco-032.webp",
+  "mask": "marco-032-mascara.webp",
+  "w": 300,
+  "h": 180,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.1818,
+   0.8672,
+   0.7662
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 33,
+  "file": "marco-033.webp",
+  "mask": "marco-033-mascara.webp",
+  "w": 300,
+  "h": 180,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.1818,
+   0.8672,
+   0.7662
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 34,
+  "file": "marco-034.webp",
+  "mask": "marco-034-mascara.webp",
+  "w": 300,
+  "h": 180,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1094,
+   0.1558,
+   0.8906,
+   0.7662
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 35,
+  "file": "marco-035.webp",
+  "mask": "marco-035-mascara.webp",
+  "w": 300,
+  "h": 179,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.1818,
+   0.8682,
+   0.7662
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 36,
+  "file": "marco-036.webp",
+  "mask": "marco-036-mascara.webp",
+  "w": 300,
+  "h": 167,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.1389,
+   0.8605,
+   0.7639
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 37,
+  "file": "marco-037.webp",
+  "mask": "marco-037-mascara.webp",
+  "w": 300,
+  "h": 169,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.1389,
+   0.8672,
+   0.7639
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 38,
+  "file": "marco-038.webp",
+  "mask": "marco-038-mascara.webp",
+  "w": 300,
+  "h": 171,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.137,
+   0.8672,
+   0.7534
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 39,
+  "file": "marco-039.webp",
+  "mask": "marco-039-mascara.webp",
+  "w": 300,
+  "h": 171,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.125,
+   0.137,
+   0.8672,
+   0.7534
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 40,
+  "file": "marco-040.webp",
+  "mask": "marco-040-mascara.webp",
+  "w": 300,
+  "h": 167,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.145,
+   0.0959,
+   0.8626,
+   0.7534
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 41,
+  "file": "marco-041.webp",
+  "mask": "marco-041-mascara.webp",
+  "w": 300,
+  "h": 163,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.0857,
+   0.8605,
+   0.7286
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 42,
+  "file": "marco-042.webp",
+  "mask": "marco-042-mascara.webp",
+  "w": 300,
+  "h": 159,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1385,
+   0.087,
+   0.8615,
+   0.7536
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 43,
+  "file": "marco-043.webp",
+  "mask": "marco-043-mascara.webp",
+  "w": 300,
+  "h": 163,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.126,
+   0.087,
+   0.8661,
+   0.7536
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 44,
+  "file": "marco-044.webp",
+  "mask": "marco-044-mascara.webp",
+  "w": 300,
+  "h": 162,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.087,
+   0.8672,
+   0.7536
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 45,
+  "file": "marco-045.webp",
+  "mask": "marco-045-mascara.webp",
+  "w": 300,
+  "h": 156,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.145,
+   0.0882,
+   0.8626,
+   0.7647
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 46,
+  "file": "marco-046.webp",
+  "mask": "marco-046-mascara.webp",
+  "w": 300,
+  "h": 151,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.145,
+   0.0303,
+   0.855,
+   0.7273
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 47,
+  "file": "marco-047.webp",
+  "mask": "marco-047-mascara.webp",
+  "w": 300,
+  "h": 153,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1395,
+   0.0303,
+   0.8605,
+   0.7121
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 48,
+  "file": "marco-048.webp",
+  "mask": "marco-048-mascara.webp",
+  "w": 300,
+  "h": 151,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1318,
+   0.0308,
+   0.8605,
+   0.7385
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 49,
+  "file": "marco-049.webp",
+  "mask": "marco-049-mascara.webp",
+  "w": 300,
+  "h": 155,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1328,
+   0.0303,
+   0.8672,
+   0.7121
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 50,
+  "file": "marco-050.webp",
+  "mask": "marco-050-mascara.webp",
+  "w": 300,
+  "h": 150,
+  "coleccion": "rubi",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1439,
+   0.0303,
+   0.8561,
+   0.7273
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 51,
+  "file": "marco-051.webp",
+  "mask": "marco-051-mascara.webp",
+  "w": 250,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.19,
+   0.1833,
+   0.77,
+   0.825
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 52,
+  "file": "marco-052.webp",
+  "mask": "marco-052-mascara.webp",
+  "w": 245,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1531,
+   0.125,
+   0.8163,
+   0.9
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 53,
+  "file": "marco-053.webp",
+  "mask": "marco-053-mascara.webp",
+  "w": 235,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1915,
+   0.1833,
+   0.8085,
+   0.825
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 54,
+  "file": "marco-054.webp",
+  "mask": "marco-054-mascara.webp",
+  "w": 239,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.2,
+   0.1765,
+   0.8105,
+   0.8319
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 55,
+  "file": "marco-055.webp",
+  "mask": "marco-055-mascara.webp",
+  "w": 235,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1915,
+   0.1917,
+   0.7979,
+   0.8583
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 56,
+  "file": "marco-056.webp",
+  "mask": "marco-056-mascara.webp",
+  "w": 245,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1959,
+   0.1765,
+   0.8144,
+   0.8487
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 57,
+  "file": "marco-057.webp",
+  "mask": "marco-057-mascara.webp",
+  "w": 248,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1771,
+   0.1379,
+   0.8333,
+   0.8707
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 58,
+  "file": "marco-058.webp",
+  "mask": "marco-058-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1875,
+   0.1624,
+   0.8125,
+   0.8376
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 59,
+  "file": "marco-059.webp",
+  "mask": "marco-059-mascara.webp",
+  "w": 221,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1939,
+   0.2556,
+   0.7959,
+   0.8346
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 60,
+  "file": "marco-060.webp",
+  "mask": "marco-060-mascara.webp",
+  "w": 250,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1818,
+   0.1513,
+   0.8283,
+   0.8571
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 61,
+  "file": "marco-061.webp",
+  "mask": "marco-061-mascara.webp",
+  "w": 234,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1935,
+   0.1681,
+   0.8172,
+   0.8571
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 62,
+  "file": "marco-062.webp",
+  "mask": "marco-062-mascara.webp",
+  "w": 249,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1959,
+   0.1624,
+   0.8041,
+   0.8376
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 63,
+  "file": "marco-063.webp",
+  "mask": "marco-063-mascara.webp",
+  "w": 242,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1856,
+   0.1583,
+   0.8144,
+   0.85
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 64,
+  "file": "marco-064.webp",
+  "mask": "marco-064-mascara.webp",
+  "w": 248,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1771,
+   0.1466,
+   0.8333,
+   0.8621
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 65,
+  "file": "marco-065.webp",
+  "mask": "marco-065-mascara.webp",
+  "w": 239,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1895,
+   0.1933,
+   0.8105,
+   0.8319
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 66,
+  "file": "marco-066.webp",
+  "mask": "marco-066-mascara.webp",
+  "w": 247,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1735,
+   0.1429,
+   0.8163,
+   0.8571
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 67,
+  "file": "marco-067.webp",
+  "mask": "marco-067-mascara.webp",
+  "w": 239,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.2,
+   0.1681,
+   0.8105,
+   0.8319
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 68,
+  "file": "marco-068.webp",
+  "mask": "marco-068-mascara.webp",
+  "w": 236,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1828,
+   0.1441,
+   0.8172,
+   0.8475
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 69,
+  "file": "marco-069.webp",
+  "mask": "marco-069-mascara.webp",
+  "w": 245,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.202,
+   0.1736,
+   0.7879,
+   0.8264
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 70,
+  "file": "marco-070.webp",
+  "mask": "marco-070-mascara.webp",
+  "w": 239,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1789,
+   0.1429,
+   0.8211,
+   0.8571
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 71,
+  "file": "marco-071.webp",
+  "mask": "marco-071-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1979,
+   0.1624,
+   0.8125,
+   0.8376
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 72,
+  "file": "marco-072.webp",
+  "mask": "marco-072-mascara.webp",
+  "w": 244,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1979,
+   0.161,
+   0.8125,
+   0.839
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 73,
+  "file": "marco-073.webp",
+  "mask": "marco-073-mascara.webp",
+  "w": 247,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1856,
+   0.161,
+   0.8144,
+   0.839
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 74,
+  "file": "marco-074.webp",
+  "mask": "marco-074-mascara.webp",
+  "w": 242,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.2,
+   0.161,
+   0.8105,
+   0.839
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 75,
+  "file": "marco-075.webp",
+  "mask": "marco-075-mascara.webp",
+  "w": 238,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.2,
+   0.1667,
+   0.8105,
+   0.8417
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 76,
+  "file": "marco-076.webp",
+  "mask": "marco-076-mascara.webp",
+  "w": 243,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1717,
+   0.1475,
+   0.8283,
+   0.8525
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 77,
+  "file": "marco-077.webp",
+  "mask": "marco-077-mascara.webp",
+  "w": 247,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1856,
+   0.1525,
+   0.8144,
+   0.8475
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 78,
+  "file": "marco-078.webp",
+  "mask": "marco-078-mascara.webp",
+  "w": 244,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1667,
+   0.1356,
+   0.8333,
+   0.8644
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 79,
+  "file": "marco-079.webp",
+  "mask": "marco-079-mascara.webp",
+  "w": 244,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1789,
+   0.1453,
+   0.8105,
+   0.8547
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 80,
+  "file": "marco-080.webp",
+  "mask": "marco-080-mascara.webp",
+  "w": 245,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1939,
+   0.1583,
+   0.8061,
+   0.85
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 81,
+  "file": "marco-081.webp",
+  "mask": "marco-081-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1771,
+   0.1453,
+   0.8229,
+   0.8547
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 82,
+  "file": "marco-082.webp",
+  "mask": "marco-082-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1771,
+   0.1368,
+   0.8125,
+   0.8632
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 83,
+  "file": "marco-083.webp",
+  "mask": "marco-083-mascara.webp",
+  "w": 247,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1856,
+   0.1525,
+   0.8144,
+   0.8559
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 84,
+  "file": "marco-084.webp",
+  "mask": "marco-084-mascara.webp",
+  "w": 248,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1919,
+   0.1583,
+   0.8081,
+   0.8333
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 85,
+  "file": "marco-085.webp",
+  "mask": "marco-085-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1667,
+   0.1368,
+   0.8333,
+   0.8632
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 86,
+  "file": "marco-086.webp",
+  "mask": "marco-086-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1684,
+   0.1293,
+   0.8211,
+   0.8621
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 87,
+  "file": "marco-087.webp",
+  "mask": "marco-087-mascara.webp",
+  "w": 240,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1771,
+   0.15,
+   0.8125,
+   0.85
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 88,
+  "file": "marco-088.webp",
+  "mask": "marco-088-mascara.webp",
+  "w": 237,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1702,
+   0.1513,
+   0.8298,
+   0.8571
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 89,
+  "file": "marco-089.webp",
+  "mask": "marco-089-mascara.webp",
+  "w": 240,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1875,
+   0.1583,
+   0.8125,
+   0.85
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 90,
+  "file": "marco-090.webp",
+  "mask": "marco-090-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1684,
+   0.1379,
+   0.8421,
+   0.8621
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 91,
+  "file": "marco-091.webp",
+  "mask": "marco-091-mascara.webp",
+  "w": 242,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1856,
+   0.15,
+   0.8144,
+   0.8417
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 92,
+  "file": "marco-092.webp",
+  "mask": "marco-092-mascara.webp",
+  "w": 242,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1684,
+   0.1356,
+   0.8316,
+   0.8644
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 93,
+  "file": "marco-093.webp",
+  "mask": "marco-093-mascara.webp",
+  "w": 244,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1684,
+   0.1453,
+   0.8316,
+   0.8632
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 94,
+  "file": "marco-094.webp",
+  "mask": "marco-094-mascara.webp",
+  "w": 244,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1771,
+   0.1441,
+   0.8125,
+   0.8559
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 95,
+  "file": "marco-095.webp",
+  "mask": "marco-095-mascara.webp",
+  "w": 250,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.19,
+   0.1417,
+   0.81,
+   0.8417
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 96,
+  "file": "marco-096.webp",
+  "mask": "marco-096-mascara.webp",
+  "w": 239,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1702,
+   0.1356,
+   0.8191,
+   0.8559
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 97,
+  "file": "marco-097.webp",
+  "mask": "marco-097-mascara.webp",
+  "w": 244,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1579,
+   0.1368,
+   0.8421,
+   0.8632
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 98,
+  "file": "marco-098.webp",
+  "mask": "marco-098-mascara.webp",
+  "w": 246,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1875,
+   0.1453,
+   0.8229,
+   0.8632
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 99,
+  "file": "marco-099.webp",
+  "mask": "marco-099-mascara.webp",
+  "w": 244,
+  "h": 300,
+  "coleccion": "dorado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1771,
+   0.1441,
+   0.8333,
+   0.8559
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 100,
+  "file": "marco-100.webp",
+  "mask": "marco-100-mascara.webp",
+  "w": 300,
+  "h": 188,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1471,
+   0.2235,
+   0.8603,
+   0.7765
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 101,
+  "file": "marco-101.webp",
+  "mask": "marco-101-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1353,
+   0.2195,
+   0.8647,
+   0.7927
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 102,
+  "file": "marco-102.webp",
+  "mask": "marco-102-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1343,
+   0.2289,
+   0.8657,
+   0.7952
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 103,
+  "file": "marco-103.webp",
+  "mask": "marco-103-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1353,
+   0.2195,
+   0.8722,
+   0.7927
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 104,
+  "file": "marco-104.webp",
+  "mask": "marco-104-mascara.webp",
+  "w": 300,
+  "h": 181,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1343,
+   0.2099,
+   0.8657,
+   0.7901
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 105,
+  "file": "marco-105.webp",
+  "mask": "marco-105-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1278,
+   0.2073,
+   0.8647,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 106,
+  "file": "marco-106.webp",
+  "mask": "marco-106-mascara.webp",
+  "w": 300,
+  "h": 184,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1364,
+   0.2099,
+   0.8712,
+   0.7901
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 107,
+  "file": "marco-107.webp",
+  "mask": "marco-107-mascara.webp",
+  "w": 300,
+  "h": 183,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1278,
+   0.2099,
+   0.8647,
+   0.7901
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 108,
+  "file": "marco-108.webp",
+  "mask": "marco-108-mascara.webp",
+  "w": 300,
+  "h": 187,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1407,
+   0.2143,
+   0.8667,
+   0.7738
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 109,
+  "file": "marco-109.webp",
+  "mask": "marco-109-mascara.webp",
+  "w": 300,
+  "h": 187,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1522,
+   0.2209,
+   0.8623,
+   0.7674
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 110,
+  "file": "marco-110.webp",
+  "mask": "marco-110-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.146,
+   0.2235,
+   0.854,
+   0.7882
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 111,
+  "file": "marco-111.webp",
+  "mask": "marco-111-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1353,
+   0.2195,
+   0.8647,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 112,
+  "file": "marco-112.webp",
+  "mask": "marco-112-mascara.webp",
+  "w": 300,
+  "h": 184,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1288,
+   0.1975,
+   0.8712,
+   0.7901
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 113,
+  "file": "marco-113.webp",
+  "mask": "marco-113-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1353,
+   0.2195,
+   0.8722,
+   0.7927
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 114,
+  "file": "marco-114.webp",
+  "mask": "marco-114-mascara.webp",
+  "w": 300,
+  "h": 182,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1407,
+   0.2073,
+   0.8667,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 115,
+  "file": "marco-115.webp",
+  "mask": "marco-115-mascara.webp",
+  "w": 300,
+  "h": 182,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1333,
+   0.2195,
+   0.8593,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 116,
+  "file": "marco-116.webp",
+  "mask": "marco-116-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.1707,
+   0.8647,
+   0.8049
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 117,
+  "file": "marco-117.webp",
+  "mask": "marco-117-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1288,
+   0.2195,
+   0.8712,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 118,
+  "file": "marco-118.webp",
+  "mask": "marco-118-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.2195,
+   0.8722,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 119,
+  "file": "marco-119.webp",
+  "mask": "marco-119-mascara.webp",
+  "w": 300,
+  "h": 184,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.1707,
+   0.8657,
+   0.7805
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 120,
+  "file": "marco-120.webp",
+  "mask": "marco-120-mascara.webp",
+  "w": 300,
+  "h": 181,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.2099,
+   0.8657,
+   0.7901
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 121,
+  "file": "marco-121.webp",
+  "mask": "marco-121-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1364,
+   0.2195,
+   0.8712,
+   0.7927
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 122,
+  "file": "marco-122.webp",
+  "mask": "marco-122-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1288,
+   0.2073,
+   0.8712,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 123,
+  "file": "marco-123.webp",
+  "mask": "marco-123-mascara.webp",
+  "w": 300,
+  "h": 183,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.2099,
+   0.8722,
+   0.7901
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 124,
+  "file": "marco-124.webp",
+  "mask": "marco-124-mascara.webp",
+  "w": 300,
+  "h": 181,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.2099,
+   0.8657,
+   0.7901
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 125,
+  "file": "marco-125.webp",
+  "mask": "marco-125-mascara.webp",
+  "w": 300,
+  "h": 184,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.2073,
+   0.8657,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 126,
+  "file": "marco-126.webp",
+  "mask": "marco-126-mascara.webp",
+  "w": 300,
+  "h": 186,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1364,
+   0.2073,
+   0.8712,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 127,
+  "file": "marco-127.webp",
+  "mask": "marco-127-mascara.webp",
+  "w": 300,
+  "h": 184,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.2195,
+   0.8657,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 128,
+  "file": "marco-128.webp",
+  "mask": "marco-128-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.2195,
+   0.8722,
+   0.7805
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 129,
+  "file": "marco-129.webp",
+  "mask": "marco-129-mascara.webp",
+  "w": 300,
+  "h": 185,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.2073,
+   0.8722,
+   0.7805
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 130,
+  "file": "marco-130.webp",
+  "mask": "marco-130-mascara.webp",
+  "w": 300,
+  "h": 178,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1278,
+   0.1519,
+   0.8647,
+   0.7848
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 131,
+  "file": "marco-131.webp",
+  "mask": "marco-131-mascara.webp",
+  "w": 300,
+  "h": 179,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1418,
+   0.1875,
+   0.8657,
+   0.775
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 132,
+  "file": "marco-132.webp",
+  "mask": "marco-132-mascara.webp",
+  "w": 300,
+  "h": 179,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.1875,
+   0.8657,
+   0.775
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 133,
+  "file": "marco-133.webp",
+  "mask": "marco-133-mascara.webp",
+  "w": 300,
+  "h": 180,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.1875,
+   0.8722,
+   0.775
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 134,
+  "file": "marco-134.webp",
+  "mask": "marco-134-mascara.webp",
+  "w": 300,
+  "h": 177,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.1899,
+   0.8657,
+   0.7848
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 135,
+  "file": "marco-135.webp",
+  "mask": "marco-135-mascara.webp",
+  "w": 300,
+  "h": 171,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1278,
+   0.1579,
+   0.8647,
+   0.7763
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 136,
+  "file": "marco-136.webp",
+  "mask": "marco-136-mascara.webp",
+  "w": 300,
+  "h": 174,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.1558,
+   0.8647,
+   0.7662
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 137,
+  "file": "marco-137.webp",
+  "mask": "marco-137-mascara.webp",
+  "w": 300,
+  "h": 175,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1288,
+   0.1558,
+   0.8712,
+   0.7662
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 138,
+  "file": "marco-138.webp",
+  "mask": "marco-138-mascara.webp",
+  "w": 300,
+  "h": 174,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.1558,
+   0.8722,
+   0.7662
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 139,
+  "file": "marco-139.webp",
+  "mask": "marco-139-mascara.webp",
+  "w": 300,
+  "h": 172,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.1558,
+   0.8657,
+   0.7662
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 140,
+  "file": "marco-140.webp",
+  "mask": "marco-140-mascara.webp",
+  "w": 300,
+  "h": 167,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.1081,
+   0.8647,
+   0.7568
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 141,
+  "file": "marco-141.webp",
+  "mask": "marco-141-mascara.webp",
+  "w": 300,
+  "h": 168,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1364,
+   0.1216,
+   0.8712,
+   0.7568
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 142,
+  "file": "marco-142.webp",
+  "mask": "marco-142-mascara.webp",
+  "w": 300,
+  "h": 166,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.1216,
+   0.8657,
+   0.7568
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 143,
+  "file": "marco-143.webp",
+  "mask": "marco-143-mascara.webp",
+  "w": 300,
+  "h": 167,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.1216,
+   0.8722,
+   0.7568
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 144,
+  "file": "marco-144.webp",
+  "mask": "marco-144-mascara.webp",
+  "w": 300,
+  "h": 166,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.1216,
+   0.8657,
+   0.7568
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 145,
+  "file": "marco-145.webp",
+  "mask": "marco-145-mascara.webp",
+  "w": 300,
+  "h": 161,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.0972,
+   0.8657,
+   0.75
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 146,
+  "file": "marco-146.webp",
+  "mask": "marco-146-mascara.webp",
+  "w": 300,
+  "h": 162,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.0972,
+   0.8647,
+   0.75
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 147,
+  "file": "marco-147.webp",
+  "mask": "marco-147-mascara.webp",
+  "w": 300,
+  "h": 159,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1397,
+   0.0972,
+   0.8603,
+   0.75
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 148,
+  "file": "marco-148.webp",
+  "mask": "marco-148-mascara.webp",
+  "w": 300,
+  "h": 160,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1353,
+   0.0986,
+   0.8722,
+   0.7606
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 149,
+  "file": "marco-149.webp",
+  "mask": "marco-149-mascara.webp",
+  "w": 300,
+  "h": 161,
+  "coleccion": "plateado",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1343,
+   0.0972,
+   0.8657,
+   0.75
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 150,
+  "file": "marco-150.webp",
+  "mask": "marco-150-mascara.webp",
+  "w": 252,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1667,
+   0.1869,
+   0.7889,
+   0.8411
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 151,
+  "file": "marco-151.webp",
+  "mask": "marco-151-mascara.webp",
+  "w": 266,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1935,
+   0.1714,
+   0.7957,
+   0.8381
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 152,
+  "file": "marco-152.webp",
+  "mask": "marco-152-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1868,
+   0.1792,
+   0.8022,
+   0.8491
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 153,
+  "file": "marco-153.webp",
+  "mask": "marco-153-mascara.webp",
+  "w": 226,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.2021,
+   0.304,
+   0.7872,
+   0.864
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 154,
+  "file": "marco-154.webp",
+  "mask": "marco-154-mascara.webp",
+  "w": 269,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1915,
+   0.1619,
+   0.7979,
+   0.8476
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 155,
+  "file": "marco-155.webp",
+  "mask": "marco-155-mascara.webp",
+  "w": 266,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.2021,
+   0.1698,
+   0.7979,
+   0.8585
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 156,
+  "file": "marco-156.webp",
+  "mask": "marco-156-mascara.webp",
+  "w": 252,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.2022,
+   0.1604,
+   0.8427,
+   0.8491
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 157,
+  "file": "marco-157.webp",
+  "mask": "marco-157-mascara.webp",
+  "w": 216,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1667,
+   0.288,
+   0.8,
+   0.864
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 158,
+  "file": "marco-158.webp",
+  "mask": "marco-158-mascara.webp",
+  "w": 223,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1957,
+   0.2984,
+   0.8043,
+   0.8629
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 159,
+  "file": "marco-159.webp",
+  "mask": "marco-159-mascara.webp",
+  "w": 255,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1868,
+   0.1495,
+   0.8022,
+   0.8411
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 160,
+  "file": "marco-160.webp",
+  "mask": "marco-160-mascara.webp",
+  "w": 220,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1758,
+   0.2823,
+   0.8022,
+   0.879
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 161,
+  "file": "marco-161.webp",
+  "mask": "marco-161-mascara.webp",
+  "w": 218,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1889,
+   0.2742,
+   0.8222,
+   0.879
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 162,
+  "file": "marco-162.webp",
+  "mask": "marco-162-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1957,
+   0.1776,
+   0.7935,
+   0.8318
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 163,
+  "file": "marco-163.webp",
+  "mask": "marco-163-mascara.webp",
+  "w": 214,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.2022,
+   0.296,
+   0.8427,
+   0.856
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 164,
+  "file": "marco-164.webp",
+  "mask": "marco-164-mascara.webp",
+  "w": 247,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": true,
+  "win": [
+   0.1685,
+   0.1574,
+   0.809,
+   0.8333
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 165,
+  "file": "marco-165.webp",
+  "mask": "marco-165-mascara.webp",
+  "w": 259,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1809,
+   0.156,
+   0.8191,
+   0.844
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 166,
+  "file": "marco-166.webp",
+  "mask": "marco-166-mascara.webp",
+  "w": 255,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1868,
+   0.1682,
+   0.8132,
+   0.8411
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 167,
+  "file": "marco-167.webp",
+  "mask": "marco-167-mascara.webp",
+  "w": 261,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.2021,
+   0.1667,
+   0.7872,
+   0.8426
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 168,
+  "file": "marco-168.webp",
+  "mask": "marco-168-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1848,
+   0.1589,
+   0.8152,
+   0.8411
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 169,
+  "file": "marco-169.webp",
+  "mask": "marco-169-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1957,
+   0.1589,
+   0.8043,
+   0.8411
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 170,
+  "file": "marco-170.webp",
+  "mask": "marco-170-mascara.webp",
+  "w": 250,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.191,
+   0.1589,
+   0.8427,
+   0.8505
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 171,
+  "file": "marco-171.webp",
+  "mask": "marco-171-mascara.webp",
+  "w": 247,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1798,
+   0.1759,
+   0.809,
+   0.8333
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 172,
+  "file": "marco-172.webp",
+  "mask": "marco-172-mascara.webp",
+  "w": 255,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1889,
+   0.1415,
+   0.8222,
+   0.8585
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 173,
+  "file": "marco-173.webp",
+  "mask": "marco-173-mascara.webp",
+  "w": 263,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1957,
+   0.1524,
+   0.8152,
+   0.8381
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 174,
+  "file": "marco-174.webp",
+  "mask": "marco-174-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1957,
+   0.1682,
+   0.8043,
+   0.8318
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 175,
+  "file": "marco-175.webp",
+  "mask": "marco-175-mascara.webp",
+  "w": 263,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1848,
+   0.1524,
+   0.8152,
+   0.8476
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 176,
+  "file": "marco-176.webp",
+  "mask": "marco-176-mascara.webp",
+  "w": 253,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1978,
+   0.1759,
+   0.8132,
+   0.8333
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 177,
+  "file": "marco-177.webp",
+  "mask": "marco-177-mascara.webp",
+  "w": 252,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.2022,
+   0.1604,
+   0.8427,
+   0.8491
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 178,
+  "file": "marco-178.webp",
+  "mask": "marco-178-mascara.webp",
+  "w": 252,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1798,
+   0.1604,
+   0.809,
+   0.8396
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 179,
+  "file": "marco-179.webp",
+  "mask": "marco-179-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1935,
+   0.1667,
+   0.7957,
+   0.8333
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 180,
+  "file": "marco-180.webp",
+  "mask": "marco-180-mascara.webp",
+  "w": 261,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.2021,
+   0.1389,
+   0.7979,
+   0.8333
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 181,
+  "file": "marco-181.webp",
+  "mask": "marco-181-mascara.webp",
+  "w": 260,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1957,
+   0.1698,
+   0.8043,
+   0.8396
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 182,
+  "file": "marco-182.webp",
+  "mask": "marco-182-mascara.webp",
+  "w": 261,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1915,
+   0.1667,
+   0.8085,
+   0.8333
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 183,
+  "file": "marco-183.webp",
+  "mask": "marco-183-mascara.webp",
+  "w": 254,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1828,
+   0.1545,
+   0.8172,
+   0.8455
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 184,
+  "file": "marco-184.webp",
+  "mask": "marco-184-mascara.webp",
+  "w": 252,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1444,
+   0.1121,
+   0.9,
+   0.8879
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 185,
+  "file": "marco-185.webp",
+  "mask": "marco-185-mascara.webp",
+  "w": 250,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1667,
+   0.1667,
+   0.8,
+   0.8426
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 186,
+  "file": "marco-186.webp",
+  "mask": "marco-186-mascara.webp",
+  "w": 255,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1868,
+   0.1682,
+   0.8242,
+   0.8505
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 187,
+  "file": "marco-187.webp",
+  "mask": "marco-187-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1957,
+   0.1682,
+   0.8043,
+   0.8505
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 188,
+  "file": "marco-188.webp",
+  "mask": "marco-188-mascara.webp",
+  "w": 253,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1978,
+   0.1667,
+   0.8132,
+   0.8333
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 189,
+  "file": "marco-189.webp",
+  "mask": "marco-189-mascara.webp",
+  "w": 256,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1739,
+   0.1574,
+   0.8261,
+   0.8426
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 190,
+  "file": "marco-190.webp",
+  "mask": "marco-190-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1868,
+   0.1604,
+   0.8132,
+   0.8491
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 191,
+  "file": "marco-191.webp",
+  "mask": "marco-191-mascara.webp",
+  "w": 249,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1932,
+   0.1604,
+   0.8409,
+   0.8396
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 192,
+  "file": "marco-192.webp",
+  "mask": "marco-192-mascara.webp",
+  "w": 250,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1667,
+   0.1574,
+   0.8,
+   0.8426
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 193,
+  "file": "marco-193.webp",
+  "mask": "marco-193-mascara.webp",
+  "w": 258,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.163,
+   0.1402,
+   0.837,
+   0.8598
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 194,
+  "file": "marco-194.webp",
+  "mask": "marco-194-mascara.webp",
+  "w": 260,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1957,
+   0.1604,
+   0.8152,
+   0.8491
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 195,
+  "file": "marco-195.webp",
+  "mask": "marco-195-mascara.webp",
+  "w": 252,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1889,
+   0.1495,
+   0.8111,
+   0.8411
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 196,
+  "file": "marco-196.webp",
+  "mask": "marco-196-mascara.webp",
+  "w": 261,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.172,
+   0.1589,
+   0.8172,
+   0.8505
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 197,
+  "file": "marco-197.webp",
+  "mask": "marco-197-mascara.webp",
+  "w": 255,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1978,
+   0.1308,
+   0.8132,
+   0.8692
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 198,
+  "file": "marco-198.webp",
+  "mask": "marco-198-mascara.webp",
+  "w": 245,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1798,
+   0.156,
+   0.8764,
+   0.844
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 199,
+  "file": "marco-199.webp",
+  "mask": "marco-199-mascara.webp",
+  "w": 252,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1778,
+   0.1869,
+   0.7889,
+   0.8411
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 200,
+  "file": "marco-200.webp",
+  "mask": "marco-200-mascara.webp",
+  "w": 263,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1828,
+   0.1698,
+   0.8172,
+   0.8396
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 201,
+  "file": "marco-201.webp",
+  "mask": "marco-201-mascara.webp",
+  "w": 260,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1868,
+   0.1429,
+   0.8022,
+   0.8381
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 202,
+  "file": "marco-202.webp",
+  "mask": "marco-202-mascara.webp",
+  "w": 260,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1889,
+   0.1731,
+   0.8,
+   0.8462
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 203,
+  "file": "marco-203.webp",
+  "mask": "marco-203-mascara.webp",
+  "w": 263,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1739,
+   0.181,
+   0.8261,
+   0.8476
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 204,
+  "file": "marco-204.webp",
+  "mask": "marco-204-mascara.webp",
+  "w": 260,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.1889,
+   0.1635,
+   0.8,
+   0.8462
+  ],
+  "shape": "oval"
+ },
+ {
+  "id": 205,
+  "file": "marco-205.webp",
+  "mask": "marco-205-mascara.webp",
+  "w": 254,
+  "h": 300,
+  "coleccion": "morada",
+  "tipo": "marco",
+  "gratis": false,
+  "win": [
+   0.2135,
+   0.1714,
+   0.8315,
+   0.8286
+  ],
+  "shape": "rect"
+ },
+ {
+  "id": 206,
+  "file": "sticker-206.webp",
+  "mask": null,
+  "w": 174,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 207,
+  "file": "sticker-207.webp",
+  "mask": null,
+  "w": 146,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 208,
+  "file": "sticker-208.webp",
+  "mask": null,
+  "w": 146,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 209,
+  "file": "sticker-209.webp",
+  "mask": null,
+  "w": 108,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 210,
+  "file": "sticker-210.webp",
+  "mask": null,
+  "w": 111,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 211,
+  "file": "sticker-211.webp",
+  "mask": null,
+  "w": 142,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 212,
+  "file": "sticker-212.webp",
+  "mask": null,
+  "w": 156,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 213,
+  "file": "sticker-213.webp",
+  "mask": null,
+  "w": 136,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 214,
+  "file": "sticker-214.webp",
+  "mask": null,
+  "w": 132,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 215,
+  "file": "sticker-215.webp",
+  "mask": null,
+  "w": 151,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 216,
+  "file": "sticker-216.webp",
+  "mask": null,
+  "w": 176,
+  "h": 151,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 217,
+  "file": "sticker-217.webp",
+  "mask": null,
+  "w": 176,
+  "h": 136,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 218,
+  "file": "sticker-218.webp",
+  "mask": null,
+  "w": 145,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 219,
+  "file": "sticker-219.webp",
+  "mask": null,
+  "w": 176,
+  "h": 131,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 220,
+  "file": "sticker-220.webp",
+  "mask": null,
+  "w": 176,
+  "h": 163,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": true,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 221,
+  "file": "sticker-221.webp",
+  "mask": null,
+  "w": 176,
+  "h": 160,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 222,
+  "file": "sticker-222.webp",
+  "mask": null,
+  "w": 176,
+  "h": 159,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 223,
+  "file": "sticker-223.webp",
+  "mask": null,
+  "w": 134,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 224,
+  "file": "sticker-224.webp",
+  "mask": null,
+  "w": 133,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 225,
+  "file": "sticker-225.webp",
+  "mask": null,
+  "w": 176,
+  "h": 166,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 226,
+  "file": "sticker-226.webp",
+  "mask": null,
+  "w": 176,
+  "h": 158,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 227,
+  "file": "sticker-227.webp",
+  "mask": null,
+  "w": 176,
+  "h": 156,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 228,
+  "file": "sticker-228.webp",
+  "mask": null,
+  "w": 176,
+  "h": 171,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 229,
+  "file": "sticker-229.webp",
+  "mask": null,
+  "w": 138,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 230,
+  "file": "sticker-230.webp",
+  "mask": null,
+  "w": 142,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 231,
+  "file": "sticker-231.webp",
+  "mask": null,
+  "w": 115,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 232,
+  "file": "sticker-232.webp",
+  "mask": null,
+  "w": 176,
+  "h": 145,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 233,
+  "file": "sticker-233.webp",
+  "mask": null,
+  "w": 155,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 234,
+  "file": "sticker-234.webp",
+  "mask": null,
+  "w": 157,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 235,
+  "file": "sticker-235.webp",
+  "mask": null,
+  "w": 176,
+  "h": 174,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 236,
+  "file": "sticker-236.webp",
+  "mask": null,
+  "w": 176,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 237,
+  "file": "sticker-237.webp",
+  "mask": null,
+  "w": 176,
+  "h": 153,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 238,
+  "file": "sticker-238.webp",
+  "mask": null,
+  "w": 167,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 239,
+  "file": "sticker-239.webp",
+  "mask": null,
+  "w": 131,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 240,
+  "file": "sticker-240.webp",
+  "mask": null,
+  "w": 176,
+  "h": 169,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 241,
+  "file": "sticker-241.webp",
+  "mask": null,
+  "w": 176,
+  "h": 145,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 242,
+  "file": "sticker-242.webp",
+  "mask": null,
+  "w": 176,
+  "h": 163,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 243,
+  "file": "sticker-243.webp",
+  "mask": null,
+  "w": 176,
+  "h": 172,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 244,
+  "file": "sticker-244.webp",
+  "mask": null,
+  "w": 176,
+  "h": 151,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 245,
+  "file": "sticker-245.webp",
+  "mask": null,
+  "w": 176,
+  "h": 163,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 246,
+  "file": "sticker-246.webp",
+  "mask": null,
+  "w": 172,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 247,
+  "file": "sticker-247.webp",
+  "mask": null,
+  "w": 174,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 248,
+  "file": "sticker-248.webp",
+  "mask": null,
+  "w": 167,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 249,
+  "file": "sticker-249.webp",
+  "mask": null,
+  "w": 176,
+  "h": 160,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 250,
+  "file": "sticker-250.webp",
+  "mask": null,
+  "w": 176,
+  "h": 143,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 251,
+  "file": "sticker-251.webp",
+  "mask": null,
+  "w": 128,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 252,
+  "file": "sticker-252.webp",
+  "mask": null,
+  "w": 176,
+  "h": 162,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 253,
+  "file": "sticker-253.webp",
+  "mask": null,
+  "w": 174,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 254,
+  "file": "sticker-254.webp",
+  "mask": null,
+  "w": 157,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 255,
+  "file": "sticker-255.webp",
+  "mask": null,
+  "w": 171,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 256,
+  "file": "sticker-256.webp",
+  "mask": null,
+  "w": 169,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 257,
+  "file": "sticker-257.webp",
+  "mask": null,
+  "w": 176,
+  "h": 157,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 258,
+  "file": "sticker-258.webp",
+  "mask": null,
+  "w": 176,
+  "h": 162,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 259,
+  "file": "sticker-259.webp",
+  "mask": null,
+  "w": 142,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 260,
+  "file": "sticker-260.webp",
+  "mask": null,
+  "w": 113,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 261,
+  "file": "sticker-261.webp",
+  "mask": null,
+  "w": 176,
+  "h": 147,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 262,
+  "file": "sticker-262.webp",
+  "mask": null,
+  "w": 158,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 263,
+  "file": "sticker-263.webp",
+  "mask": null,
+  "w": 143,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 264,
+  "file": "sticker-264.webp",
+  "mask": null,
+  "w": 144,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 265,
+  "file": "sticker-265.webp",
+  "mask": null,
+  "w": 157,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 266,
+  "file": "sticker-266.webp",
+  "mask": null,
+  "w": 139,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 267,
+  "file": "sticker-267.webp",
+  "mask": null,
+  "w": 163,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 268,
+  "file": "sticker-268.webp",
+  "mask": null,
+  "w": 176,
+  "h": 171,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 269,
+  "file": "sticker-269.webp",
+  "mask": null,
+  "w": 136,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 270,
+  "file": "sticker-270.webp",
+  "mask": null,
+  "w": 95,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 271,
+  "file": "sticker-271.webp",
+  "mask": null,
+  "w": 152,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 272,
+  "file": "sticker-272.webp",
+  "mask": null,
+  "w": 121,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 273,
+  "file": "sticker-273.webp",
+  "mask": null,
+  "w": 145,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 274,
+  "file": "sticker-274.webp",
+  "mask": null,
+  "w": 157,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 275,
+  "file": "sticker-275.webp",
+  "mask": null,
+  "w": 117,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 276,
+  "file": "sticker-276.webp",
+  "mask": null,
+  "w": 176,
+  "h": 151,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 277,
+  "file": "sticker-277.webp",
+  "mask": null,
+  "w": 156,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 278,
+  "file": "sticker-278.webp",
+  "mask": null,
+  "w": 110,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 279,
+  "file": "sticker-279.webp",
+  "mask": null,
+  "w": 144,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 280,
+  "file": "sticker-280.webp",
+  "mask": null,
+  "w": 138,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 281,
+  "file": "sticker-281.webp",
+  "mask": null,
+  "w": 161,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 282,
+  "file": "sticker-282.webp",
+  "mask": null,
+  "w": 176,
+  "h": 112,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 283,
+  "file": "sticker-283.webp",
+  "mask": null,
+  "w": 176,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 284,
+  "file": "sticker-284.webp",
+  "mask": null,
+  "w": 174,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 285,
+  "file": "sticker-285.webp",
+  "mask": null,
+  "w": 127,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 286,
+  "file": "sticker-286.webp",
+  "mask": null,
+  "w": 176,
+  "h": 174,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 287,
+  "file": "sticker-287.webp",
+  "mask": null,
+  "w": 174,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 288,
+  "file": "sticker-288.webp",
+  "mask": null,
+  "w": 165,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 289,
+  "file": "sticker-289.webp",
+  "mask": null,
+  "w": 176,
+  "h": 139,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 290,
+  "file": "sticker-290.webp",
+  "mask": null,
+  "w": 174,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 291,
+  "file": "sticker-291.webp",
+  "mask": null,
+  "w": 176,
+  "h": 154,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 292,
+  "file": "sticker-292.webp",
+  "mask": null,
+  "w": 176,
+  "h": 169,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 293,
+  "file": "sticker-293.webp",
+  "mask": null,
+  "w": 176,
+  "h": 155,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 294,
+  "file": "sticker-294.webp",
+  "mask": null,
+  "w": 176,
+  "h": 167,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 295,
+  "file": "sticker-295.webp",
+  "mask": null,
+  "w": 138,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 296,
+  "file": "sticker-296.webp",
+  "mask": null,
+  "w": 176,
+  "h": 144,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 297,
+  "file": "sticker-297.webp",
+  "mask": null,
+  "w": 176,
+  "h": 87,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 298,
+  "file": "sticker-298.webp",
+  "mask": null,
+  "w": 176,
+  "h": 117,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 299,
+  "file": "sticker-299.webp",
+  "mask": null,
+  "w": 176,
+  "h": 72,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 300,
+  "file": "sticker-300.webp",
+  "mask": null,
+  "w": 176,
+  "h": 112,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 301,
+  "file": "sticker-301.webp",
+  "mask": null,
+  "w": 176,
+  "h": 144,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 302,
+  "file": "sticker-302.webp",
+  "mask": null,
+  "w": 176,
+  "h": 166,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 303,
+  "file": "sticker-303.webp",
+  "mask": null,
+  "w": 176,
+  "h": 110,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 304,
+  "file": "sticker-304.webp",
+  "mask": null,
+  "w": 176,
+  "h": 126,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ },
+ {
+  "id": 305,
+  "file": "sticker-305.webp",
+  "mask": null,
+  "w": 176,
+  "h": 176,
+  "coleccion": "stickers",
+  "tipo": "sticker",
+  "gratis": false,
+  "win": null,
+  "shape": null
+ }
+]
