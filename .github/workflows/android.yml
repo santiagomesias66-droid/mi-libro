@@ -28,7 +28,7 @@ jobs:
 
       - name: Instalar dependencias y sincronizar Capacitor
         run: |
-          npm install
+          npm ci
           npx cap sync android
 
       - name: Compilar APK (instalacion directa) y AAB (Play Store)
