@@ -1,6 +1,29 @@
-# Nuestra Historia · Actualización 5.2 con siete juegos
+# Nuestra Historia · Actualización 5.4 con siete juegos
 
 Este paquete sustituye a los ZIP anteriores de la actualización 5. Contiene todos los cambios web desde la versión 4. El ZIP para GitHub respeta tu corrección nativa de Android. Si ya tienes archivos del primer ZIP de la versión 5, el antiguo public/game/mundos.webp queda sin uso y no hace falta borrarlo.
+
+## Versión 5.4
+
+El ZIP de GitHub incluye la actualización web acumulada. Si la rama actualizacion-5 contiene la 5.2, puedes pasar directamente a la 5.4. Extrae el ZIP y en la raíz de esa rama sube juntas las carpetas app, public y tests y el archivo ACTUALIZACION-5.md. Deben quedar 44 archivos en sus rutas, entre ellos app/feedback.tsx. Revisa el destino antes de confirmar. Si ya tienes cambios propios en estos archivos, compara antes de reemplazarlos. El paquete no incluye secretos, datos de usuarios ni carpetas nativas.
+
+### Qué probar en Preview
+
+- **Taller de joyas.** Desliza las gemas y busca caídas con rebote. Prueba cohetes en ambas direcciones, la trayectoria del avión, los destellos de un prisma y las ondas de las bombas. Combina poderes contiguos para activar una reacción conjunta.
+- **Marea de color.** Apunta hacia una pared. El disparo deja una estela y las burbujas cercanas se mueven al recibir el impacto. El contador de carga avanza al acertar. Al cargar tres aciertos, el siguiente lanzamiento despeja un área. A los seis, el siguiente elimina el color lanzado y reinicia la carga. El disparo de área cuenta para la segunda carga.
+- **Estudio de cerámica.** La bandeja agrupa los diseños iguales. El botón de deshacer devuelve la última pieza seleccionada que sigue en la bandeja, aunque haya cambiado de posición. Al completar una figura aparece la siguiente sin perder puntos.
+- **Puntaje.** Los puntos flotantes reflejan el incremento real. Las celebraciones cambian al alcanzar cadenas de 2, 3, 4, 5, 7 y 10. En el taller se encadenan cascadas, en Marea se encadenan tiros acertados y en Cerámica se mantiene la cadena al completar otro trío en hasta cuatro selecciones. El efecto de combo no multiplica por sí mismo los puntos ni las monedas.
+- **Accesibilidad.** Prueba la reducción de movimiento del sistema y el control de efectos. El marcador sigue funcionando aunque se desactiven los efectos.
+
+## Cambios de la versión 5.3
+
+Usa solo el ZIP GitHub para actualizar la rama actualizacion-5. Incluye los cambios web desde la versión 4. La copia Completa sirve para guardar el proyecto entero. Si cambiaste archivos por tu cuenta después de la 5.2, revisa las diferencias antes de reemplazarlos.
+
+- En Ajustes puedes previsualizar seis escenarios. Guarda el que prefieras. Cada uno da su propio tono a la cubierta y el papel del libro. Los fondos responden al cursor y al tacto. El modo de movimiento reducido del sistema limita los efectos. Sin WebGL 2 se muestra una versión simplificada.
+- Toca el altavoz para ajustar música, efectos y silencio. La vibración se ofrece cuando el navegador la admite. Los ajustes de sonido se guardan en ese dispositivo.
+- En Marea de color las filas entran desde arriba. Los fallos aceleran el descenso. Las burbujas se rompen en cadena y las que pierden apoyo caen.
+- En Taller de joyas, un cuadrado de 2 × 2 crea un avión, una L o T crea una bomba, una línea de cuatro crea un cohete, una de cinco crea un prisma y una de seis o más genera una supernova. Para activar un poder toca dos veces la pieza o intercámbiala con otro poder. Los aviones buscan otras piezas especiales o las del encargo.
+- Estudio de cerámica combina 20 modelos con 12 siluetas y rotaciones. Hay entre 51 y 96 piezas por tablero. Cada distribución tiene al menos una secuencia que cabe en la bandeja.
+- La dificultad se calcula con los puntos de la partida. Los cambios principales llegan cada 5000 puntos hasta los 30 000. El indicador pasa de verde a rojo. No altera los récords ni el límite de monedas.
 
 ## Paisajes por puntuación
 
@@ -14,7 +37,7 @@ La banda conserva siete posiciones. Marea de color ocupa el sitio de Bolitas, Ta
 
 Unir piezas alterna entre parejas y mosaicos deslizantes. Cruzada suma un bono por encadenar jugadas rápidas. Luciérnagas permite deshacer y reiniciar. Eco polar añade sonidos y recupera una vida al cruzar nuevos umbrales de puntos hasta un máximo de tres.
 
-El paquete pequeño se extrae en la raíz del repositorio. Incluye app, public, tests y este documento. No omitas public/game, donde se encuentran las siete portadas y dos láminas de fichas, además de los siete archivos land-*.webp con 15 paisajes cada uno. La carpeta de Android se mantiene intacta al usar el paquete pequeño.
+El paquete pequeño se extrae en la raíz del repositorio. Incluye app, public, tests y este documento. No omitas public/game, donde se encuentran las siete portadas y dos láminas de fichas, además de los siete archivos land-*.webp con 15 paisajes cada uno, los siete music-*.mp3, porcelana.webp y las tres imágenes sky-*.webp. Incluye también app/pressure.ts. La carpeta de Android se mantiene intacta al usar el paquete pequeño.
 
 ## Prueba aislada
 
@@ -38,6 +61,7 @@ turso db tokens create nh-pruebas-5
 ```sh
 npm ci
 npm run build
+node tests/arcade.mjs
 node tests/regression.mjs
 node tests/regression.mjs --libsql
 ```
