@@ -267,6 +267,10 @@ const ES = {
   'bg-estrellas': 'Estrellas',
   'bg-planetas': 'Planetas',
   'bg-galaxia': 'Universo girando',
+  'bg-aurora': 'Aurora boreal',
+  'bg-bosque': 'Bosque encantado',
+  'bg-jardin': 'Jardín de los enamorados',
+
   'ap-palette': 'Paleta de colores',
   'pal-rosa': 'Rosa',
   'pal-negro': 'Negro',
@@ -470,6 +474,10 @@ const EN: Record<Key, string> = {
   'bg-estrellas': 'Stars',
   'bg-planetas': 'Planets',
   'bg-galaxia': 'Turning universe',
+  'bg-aurora': 'Northern lights',
+  'bg-bosque': 'Enchanted forest',
+  'bg-jardin': 'Lovers’ garden',
+
   'ap-palette': 'Color palette',
   'pal-rosa': 'Pink',
   'pal-negro': 'Black',
@@ -666,6 +674,10 @@ const PT: Record<Key, string> = {
   'bg-estrellas': 'Estrelas',
   'bg-planetas': 'Planetas',
   'bg-galaxia': 'Universo girando',
+  'bg-aurora': 'Aurora boreal',
+  'bg-bosque': 'Floresta encantada',
+  'bg-jardin': 'Jardim dos apaixonados',
+
   'ap-palette': 'Paleta de cores',
   'pal-rosa': 'Rosa',
   'pal-negro': 'Preto',
@@ -862,6 +874,10 @@ const FR: Record<Key, string> = {
   'bg-estrellas': 'Étoiles',
   'bg-planetas': 'Planètes',
   'bg-galaxia': 'Univers qui tourne',
+  'bg-aurora': 'Aurore boréale',
+  'bg-bosque': 'Forêt enchantée',
+  'bg-jardin': 'Jardin des amoureux',
+
   'ap-palette': 'Palette de couleurs',
   'pal-rosa': 'Rose',
   'pal-negro': 'Noir',
@@ -1058,6 +1074,10 @@ const IT: Record<Key, string> = {
   'bg-estrellas': 'Stelle',
   'bg-planetas': 'Pianeti',
   'bg-galaxia': 'Universo che gira',
+  'bg-aurora': 'Aurora boreale',
+  'bg-bosque': 'Bosco incantato',
+  'bg-jardin': 'Giardino degli innamorati',
+
   'ap-palette': 'Tavolozza dei colori',
   'pal-rosa': 'Rosa',
   'pal-negro': 'Nero',
@@ -1254,6 +1274,10 @@ const DE: Record<Key, string> = {
   'bg-estrellas': 'Sterne',
   'bg-planetas': 'Planeten',
   'bg-galaxia': 'Drehendes Universum',
+  'bg-aurora': 'Polarlicht',
+  'bg-bosque': 'Zauberwald',
+  'bg-jardin': 'Garten der Liebenden',
+
   'ap-palette': 'Farbpalette',
   'pal-rosa': 'Rosa',
   'pal-negro': 'Schwarz',
@@ -1777,6 +1801,10 @@ const BG_CHOICES: [string, Key, string][] = [
   ['estrellas', 'bg-estrellas', 'bg-chip-stars'],
   ['planetas', 'bg-planetas', 'bg-chip-planets'],
   ['galaxia', 'bg-galaxia', 'bg-chip-galaxy'],
+  ['aurora', 'bg-aurora', 'bg-chip-aurora'],
+  ['bosque', 'bg-bosque', 'bg-chip-bosque'],
+  ['jardin', 'bg-jardin', 'bg-chip-jardin'],
+
 ]
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -4340,31 +4368,10 @@ export default function Home() {
   const days = Math.max(1, Math.floor((Date.now() - new Date(settings.startDate).getTime()) / 86400000))
   const selected = entries.find(e => e.id === selectedId) ?? null
 
+  const sky=(settingsOpen&&settingsDraft?settingsDraft.bgStyle:settings.bgStyle)||'estrellas'
   return (
-    <div className="app-root" data-tab={tab} data-pal={settings.palette || 'rosa'}>
-      {tab !== 'juegos' && <SpaceBackground />}
-
-      {/* Fondos extra: planetas flotando o el universo girando (elegidos en Ajustes).
-          El movimiento es CSS puro: nadie tiene que crear las animaciones a mano. */}
-      {settings.bgStyle && settings.bgStyle !== 'estrellas' && (
-        <div className={`bg-extra bg-${settings.bgStyle}`} aria-hidden>
-          {settings.bgStyle === 'planetas' ? (
-            <>
-              <span className="planet p1" />
-              <span className="planet p2" />
-              <span className="planet p3" />
-              <span className="planet p4" />
-            </>
-          ) : (
-            <>
-              <span className="galaxy-core" />
-              <span className="galaxy-spiral s1" />
-              <span className="galaxy-spiral s2" />
-            </>
-          )}
-        </div>
-      )}
-
+    <div className="app-root" data-sky={sky} data-tab={tab} data-pal={settings.palette || 'rosa'}>
+      {tab !== 'juegos' && <SpaceBackground sky={sky}/>}
       {/* Botón del idioma (globo): visible siempre, también con el libro cerrado */}
       <div className="lang-wrap">
         <button className="lang-btn" onClick={() => setLangOpen(v => !v)} title={t('lang-title')} aria-label={t('lang-title')}>
@@ -5029,7 +5036,7 @@ export default function Home() {
                     type="button"
                     title={t(label)}
                     aria-label={t(label)}
-                    className={`ap-chip ${chip} ${settingsDraft.bgStyle === id ? 'on' : ''}`}
+                    aria-pressed={settingsDraft.bgStyle===id} className={`ap-chip ${chip} ${settingsDraft.bgStyle === id ? 'on' : ''}`}
                     onClick={() => setSettingsDraft({ ...settingsDraft, bgStyle: id })}
                   />
                 ))}

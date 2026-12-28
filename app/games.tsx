@@ -1,7 +1,9 @@
 'use client'
+import {Feedback} from './feedback'
 import {Scenery,SCENE_STEP,sceneFor} from './scenery'
 import {Tide} from './tide'
-import {fx,switchAudio} from './sfx'
+import {heat,glow} from './pressure'
+import {fx,switchAudio,defaults,setMix,track,holdAudio} from './sfx'
 import {Mark,Token,Charm} from './marks'
 
 import {
@@ -115,9 +117,9 @@ const DICTS: Record<Lang, Dict> = {
     playAgain: 'Jugar otra vez',
     games:  {luces:"Luciérnagas",eco:"Eco polar",miel:"Estudio de cerámica", bolitas:"Marea de color", dulces:"Taller de joyas", piezas: 'Unir piezas', cruzada: 'Cruzada' },
     instructions:  {luces:"Enciende todas las luciérnagas antes de agotar tus movimientos. Cada toque cambia la luz elegida y sus vecinas arriba, abajo y a los lados. ↶ deshace un toque y ⟳ reinicia el tablero.",eco:"Mira qué números se iluminan. Cuando aparezca ←, tócalos en orden inverso. Si ves 2, 5, 7, toca 7, 5, 2. Tienes tres vidas.",miel:"Toca las piezas descubiertas. Tres iguales desaparecen de la bandeja. Vacía el estudio sin llenar los siete espacios. Usa ↶ hasta tres veces por tablero para devolver la última pieza disponible.",
-      bolitas:"Apunta y suelta para juntar tres o más burbujas del mismo color. Usa las paredes para rebotar. Las burbujas sin apoyo caen. El número ↓ indica los fallos que quedan antes de que baje el techo. Despeja el tablero antes de alcanzar la línea.",
-      dulces:"Desliza una gema o toca dos vecinas. Alinea tres para recogerlas y cuatro o más para crear poderes. Reúne las gemas del encargo. Si lo terminas antes de que el contador llegue a cero, ganas 24 puntos extra. Después puedes seguir sin penalización.",
-      cruzada: 'Toca una bolita y se cruza su fila y su columna: todas las iguales que estén en la cruz se van. Haz otro cruce en menos de 2,4 segundos para ganar 3 puntos extra.',
+      bolitas:"Apunta y suelta para juntar tres o más burbujas del mismo color. Usa las paredes para rebotar. Las burbujas sin apoyo caen. Las filas bajan sin parar. ↓ cuenta los fallos antes de un empujón extra. Evita la línea roja. Tras 3 aciertos el disparo ✹ estalla en área. Tras 6, ✺ limpia el color lanzado.",
+      dulces:"Desliza una gema o toca dos vecinas. Alinea 3 para recogerlas, 4 para lanzar un cohete, 5 para crear un prisma y 6 o más para una supernova. Una L o T crea una bomba y un cuadrado de 2 × 2 crea un avión. Toca dos veces un poder para usarlo o intercambia dos poderes para combinarlos. Reúne las gemas del encargo. Si lo terminas antes de que el contador llegue a cero, ganas 24 puntos extra. Después puedes seguir sin penalización.",
+      cruzada: 'Toca una bolita y se cruza su fila y su columna: todas las iguales que estén en la cruz se van. Haz otro cruce rápidamente para ganar 3 puntos extra.',
       piezas: "Encuentra parejas. Después, desliza una pieza vecina al hueco para reconstruir la imagen. Ordena los números del 1 al 8 y deja el hueco abajo a la derecha.",
     },
   },
@@ -155,7 +157,7 @@ const DICTS: Record<Lang, Dict> = {
     playAgain: 'Play again',
     games:  {luces:"Fireflies",eco:"Polar Echo",miel:"Pottery Studio", bolitas:"Color Tide", dulces:"Jewel Workshop", piezas: 'Match pieces', cruzada: 'Criss-cross' },
     instructions:  {luces:"Light them all within the move limit. Tapping toggles that light and its four direct neighbors. ↶ undoes a move and ⟳ resets.",eco:"Watch the numbers. At ← repeat them in reverse order. You have three lives.",miel:"Tap uncovered pieces. Three matching pieces leave the tray. Clear all layers before the seven slots fill. ↶ returns the last item.",
-      bolitas:"Aim and release to join three bubbles. Bounce off walls. ↓ counts misses until the ceiling drops. Clear the board before the line.",
+      bolitas:"Aim and release to join three bubbles. Bounce off walls. ↓ counts misses until an extra push as rows descend. Clear the board before the line.",
       dulces:"Swap neighbors to line up three gems. Four create powers. Collect the requested gems before the counter runs out for a bonus.",
       cruzada: 'Tap a piece and its row and column get crossed: every alike piece inside the cross goes away. Consecutive crosses multiply the points. Endless.',
       piezas: "Find pairs. After that, slide tiles into the gap to restore the image in order from 1 to 8.",
@@ -195,7 +197,7 @@ const DICTS: Record<Lang, Dict> = {
     playAgain: 'Jogar de novo',
     games:  {luces:"Vagalumes",eco:"Eco polar",miel:"Ateliê de cerâmica", bolitas:"Maré de cores", dulces:"Oficina de joias", piezas: 'Unir peças', cruzada: 'Cruzada' },
     instructions:  {luces:"Acenda todas as luzes no limite de jogadas. Cada toque inverte a luz e as quatro vizinhas diretas. ↶ desfaz e ⟳ reinicia.",eco:"Observe os números. Quando surgir ← repita na ordem inversa. Você tem três vidas.",miel:"Toque nas peças livres e faça trios. Esvazie as camadas antes de ocupar os sete espaços. ↶ devolve a última peça.",
-      bolitas:"Mire e solte para unir três bolhas. Use as paredes. ↓ conta os erros até o teto descer. Limpe antes da linha.",
+      bolitas:"Mire e solte para unir três bolhas. Use as paredes. ↓ conta os erros até a descida extra. Limpe antes da linha.",
       dulces:"Troque vizinhas para alinhar três gemas. Quatro criam poderes. Complete o pedido antes do contador zerar para ganhar bônus.",
       cruzada: 'Toque uma bolinha e a fileira e a coluna dela se cruzam: todas as iguais dentro da cruz vão embora. Cruzas seguidos multiplicam os pontos. Infinito.',
       piezas: "Encontre pares. Depois, deslize peças para o espaço vazio em ordem de 1 a 8.",
@@ -235,7 +237,7 @@ const DICTS: Record<Lang, Dict> = {
     playAgain: 'Rejouer',
     games:  {luces:"Lucioles",eco:"Écho polaire",miel:"Atelier de poterie", bolitas:"Marée colorée", dulces:"Atelier de bijoux", piezas: 'Relier pièces', cruzada: 'Croisée' },
     instructions:  {luces:"Allume toutes les lucioles en un nombre limité de coups. Chaque touche inverse la case et ses quatre voisines directes. ↶ annule et ⟳ recommence.",eco:"Observe les chiffres. Au signal ← répète la suite en sens inverse. Tu as trois vies.",miel:"Touche les pièces libres. Les trios disparaissent. Vide les couches avant de remplir les sept places. ↶ annule le dernier choix.",
-      bolitas:"Vise et relâche pour réunir trois bulles. Utilise les murs. ↓ indique les ratés avant la descente du plafond. Évite la ligne.",
+      bolitas:"Vise et relâche pour réunir trois bulles. Utilise les murs. ↓ indique les ratés avant une poussée supplémentaire. Évite la ligne.",
       dulces:"Aligne trois gemmes voisines. Quatre créent un pouvoir. Termine la commande avant la fin du compteur pour un bonus.",
       cruzada: 'Touche une bulle : sa ligne et sa colonne se croisent et toutes les identiques de la croix disparaissent. Les croix consécutives multiplient les points. Infini.',
       piezas: "Trouve les paires. Ensuite, glisse les pièces vers la case vide dans l’ordre de 1 à 8.",
@@ -275,7 +277,7 @@ const DICTS: Record<Lang, Dict> = {
     playAgain: 'Gioca ancora',
     games:  {luces:"Lucciole",eco:"Eco polare",miel:"Ceramiche", bolitas:"Marea di colori", dulces:"Laboratorio di gioielli", piezas: 'Unire pezzi', cruzada: 'Croce' },
     instructions:  {luces:"Accendi tutte le luci entro il limite di mosse. Ogni tocco inverte la luce e le quattro vicine dirette. ↶ annulla e ⟳ ricomincia.",eco:"Osserva i numeri. Quando appare ← ripetili in ordine inverso. Hai tre vite.",miel:"Tocca i pezzi liberi. Tre uguali spariscono. Svuota gli strati prima di riempire i sette posti. ↶ restituisce il pezzo.",
-      bolitas:"Mira e rilascia per unire tre bolle. Usa i muri. ↓ conta gli errori prima che il soffitto scenda. Evita la linea.",
+      bolitas:"Mira e rilascia per unire tre bolle. Usa i muri. ↓ conta gli errori prima della spinta extra. Evita la linea.",
       dulces:"Allinea tre gemme vicine. Quattro creano poteri. Completa la richiesta prima della fine del conto per un bonus.",
       cruzada: 'Tocca una biglia: la sua riga e la sua colonna si incrociano e tutte le uguali della croce spariscono. Le croci di fila moltiplicano i punti. Infinito.',
       piezas: "Trova le coppie. Poi fai scorrere i pezzi nello spazio vuoto da 1 a 8.",
@@ -315,7 +317,7 @@ const DICTS: Record<Lang, Dict> = {
     playAgain: 'Nochmal spielen',
     games:  {luces:"Glühwürmchen",eco:"Polarecho",miel:"Keramikstudio", bolitas:"Farbenflut", dulces:"Juwelierwerkstatt", piezas: 'Teile paaren', cruzada: 'Kreuz' },
     instructions:  {luces:"Schalte alle Lichter in den verfügbaren Zügen ein. Tippen schaltet auch die vier direkten Nachbarn um. ↶ macht rückgängig und ⟳ startet neu.",eco:"Beobachte die Zahlen. Bei ← tippe sie in umgekehrter Reihenfolge an. Du hast drei Leben.",miel:"Tippe freie Teile an. Dreiergruppen verschwinden. Räume alle Ebenen vor dem siebten Platz ab. ↶ legt das letzte Teil zurück.",
-      bolitas:"Ziele und lass los. Verbinde drei Blasen. Nutze die Wände. ↓ zeigt Fehlwürfe bis zur Absenkung. Vermeide die Linie.",
+      bolitas:"Ziele und lass los. Verbinde drei Blasen. Nutze die Wände. ↓ zeigt Fehlwürfe bis zum zusätzlichen Schub. Vermeide die Linie.",
       dulces:"Tausche Nachbarn für drei gleiche Edelsteine. Vier geben Kräfte. Erfülle den Auftrag vor Ablauf des Zählers für einen Bonus.",
       cruzada: 'Tippe auf eine Kugel: Ihre Reihe und Spalte kreuzen sich, alle gleichen innerhalb des Kreuzes fliegen weg. Folgende Kreuze vervielfachen die Punkte. Endlos.',
       piezas: "Finde Paare. Danach schiebe die Teile von 1 bis 8 in die richtige Reihenfolge.",
@@ -449,6 +451,7 @@ const D_ROWS = 8
 const D_SHAPES = 6 // corazones, estrellas, nubes, flores, caramelos, lunas
 
 interface Tile {
+  entry?: number
   id: number
   s: number
   sp: number /* 0 normal · 1..6 poder (ver PODER_IMG) */
@@ -498,6 +501,48 @@ const DULCES_CSS = `
 @media (prefers-reduced-motion:reduce){.gm-stuck{animation:none}}
 `
 
+type Run={cells:number[],dir:number}
+export function patterns(b:(Tile|null)[]){
+ const runs:Run[]=[]
+ for(let i=0;i<64;i++){
+  const s=b[i]?.s
+  if(s===undefined)continue
+  for(const d of [1,8]){
+   if((d===8||i%8)&&b[i-d]?.s===s)continue
+   const cells=[i]
+   for(let j=i+d;(d===8||j%8!==0)&&b[j]?.s===s;j+=d)cells.push(j)
+   if(cells.length>=3)runs.push({cells,dir:d})
+  }
+  if(i%8!==7&&[1,8,9].every(d=>b[i+d]?.s===s))runs.push({cells:[i,i+1,i+8,i+9],dir:0})
+ }
+ return runs
+}
+export function craft(runs:Run[],pref:number|null){
+ const made:{idx:number,sp:number}[]=[]
+ const taken=new Set<Run>()
+ for(const r of runs.slice().sort((a,b)=>b.cells.length-a.cells.length)){
+  if(taken.has(r))continue
+  const n=r.cells.length
+  const cross=r.dir&&runs.find(q=>q.dir&&q.dir!==r.dir&&q.cells.some(x=>r.cells.includes(x)))
+  const sp=n>=6?8:n===5?6:cross?3:!r.dir?7:n===4?(r.dir===1?1:2):0
+  if(!sp)continue
+  const idx=sp===3&&cross?r.cells.find(i=>cross.cells.includes(i))!:
+   pref!==null&&r.cells.includes(pref)?pref:r.cells[Math.floor(n/2)]
+  made.push({idx,sp})
+  runs.filter(q=>q.cells.some(x=>r.cells.includes(x))).forEach(q=>taken.add(q))
+ }
+ return made
+}
+function Power({sp}:{sp:number}){
+ return <span className={'insignia badge'+sp} aria-hidden>
+ <svg viewBox="0 0 48 48" fill="#fff5c8" stroke="#904422" strokeWidth="1.2" strokeLinejoin="round">
+ {sp<=2?<><path fill="#ff7045" d="M16 20 6 8l18 5v21L6 40l10-14"/><path d="M4 24Q22 5 44 24 23 43 4 24"/><circle cx="28" cy="24" r="5" fill="#43daff"/></>:
+ sp===7?<><path d="M3 17 45 4 31 44 21 28Z"/><path d="m21 28-6 10 1-15L45 4Z" fill="#56cffa"/></>:
+ sp===3||sp===5?<><path stroke="#fff" fill="none" strokeWidth="4" d="M23 18Q24 3 36 9"/><circle cx="22" cy="28" r="16" fill="#392952" stroke="#ffdc85" strokeWidth="3"/><path d="m35 2 2 5 6-1-4 5 2 5-6-3-5 3 2-6-4-4 6 1Z"/><path d="M13 25Q15 18 22 18" stroke="white" strokeWidth="3"/></>:
+ sp===6?<circle cx="24" cy="24" r="21" fill="none" stroke="white" strokeDasharray="8 3" strokeWidth="3"/>:
+ <path d="m24 1 5 15 12-9-9 12 15 5-15 5 9 12-12-9-5 15-5-15-12 9 9-12-15-5 15-5L7 7l12 9Z"/>}
+ </svg></span>
+}
 function Workshop({
   t, onFinish, onScore, coins, onSpendCoins,
 }: {
@@ -517,7 +562,6 @@ function Workshop({
   const skipClick = useRef(false)
   const [sel, setSel] = useState<number | null>(null)
   const [popping, setPopping] = useState<Set<number>>(new Set())
-  const [flash, setFlash] = useState<string | null>(null)
   const [ver, setVer] = useState(0)
   const [armed, setArmed] = useState<PotId | null>(null)
   const [pickA, setPickA] = useState<number | null>(null) /* brocha/flechas: 1ª ficha */
@@ -525,18 +569,18 @@ function Workshop({
   const [stuck, setStuck] = useState(false)
   const [coinsMsg, setCoinsMsg] = useState(false)
   const [orderNumber,advance]=useState(1)
-  const orderRef=useRef({index:1,needed:5,moves:10})
+  const orderRef=useRef({index:1,needed:5,moves:10,target:0})
   const [seal,setSeal]=useState(0)
   const {needed,moves}=orderRef.current
   const job=(indices:Set<number>,b:(Tile|null)[])=>{
     const order=orderRef.current
-    for(const i of indices)if(b[i]?.s===(order.index-1)%6)order.needed--
+    for(const i of indices)if(b[i]?.s===order.target)order.needed--
     if(order.needed<=0){
       const bonus=order.moves>=0?24:0
       scoreRef.current+=bonus
       setScore(scoreRef.current);onScore(scoreRef.current)
       fx('dulces',5);setSeal(bonus+1);window.setTimeout(()=>setSeal(0),1150)
-      order.index++;order.needed=Math.min(12,5+Math.floor(scoreRef.current/100));order.moves=10
+      order.index++;order.needed=5+heat(scoreRef.current);order.moves=10-Math.floor(heat(scoreRef.current)/2);order.target=(order.target+1)%colors()
       advance(order.index)
     }
   }
@@ -545,72 +589,28 @@ function Workshop({
     precargarPiezas()
   }, [])
 
-  const findMatches = (b: (Tile | null)[]): Set<number> => {
-    const out = new Set<number>()
-    for (let r = 0; r < D_ROWS; r++) {
-      let run = 1
-      for (let c = 1; c <= D_COLS; c++) {
-        const cur = c < D_COLS ? b[r * D_COLS + c] : null
-        const prev = b[r * D_COLS + c - 1]
-        if (cur && prev && cur.s === prev.s) run++
-        else {
-          if (run >= 3 && prev) for (let k = c - run; k < c; k++) out.add(r * D_COLS + k)
-          run = 1
-        }
+  const findMatches=(b:(Tile|null)[])=>new Set(patterns(b).flatMap(r=>r.cells))
+  const sleep = (ms:number)=>new Promise(res=>setTimeout(res,ms))
+  const delayBlast=useRef(false)
+  const [effects,showEffects]=useState<{at:number,power:number,to:number}[]>([])
+  const living=useRef(true)
+  useEffect(()=>{living.current=true;return ()=>{living.current=false}},[])
+  const colors=()=>heat(scoreRef.current)>0?6:5
+  const fill=(b:(Tile|null)[])=>{
+    // Construct a stable board locally rather than re-rolling entire grids.
+    for(let pass=0;pass<16;pass++){
+      for(let i=0;i<64;i++){
+        const x=i%8,forbid=new Set<number>()
+        if(x>=2&&b[i-1]?.s===b[i-2]?.s)forbid.add(b[i-1]!.s)
+        if(i>=16&&b[i-8]?.s===b[i-16]?.s)forbid.add(b[i-8]!.s)
+        if(i>=8&&x&&b[i-1]?.s===b[i-8]?.s&&b[i-1]?.s===b[i-9]?.s)forbid.add(b[i-1]!.s)
+        const pool=Array.from({length:colors()},(_,k)=>k).filter(k=>!forbid.has(k))
+        b[i]={s:pool[Math.floor(Math.random()*pool.length)],id:nextId.current++,sp:b[i]?.sp||0}
       }
+      if(anyMove(b))return
     }
-    for (let c = 0; c < D_COLS; c++) {
-      let run = 1
-      for (let r = 1; r <= D_ROWS; r++) {
-        const cur = r < D_ROWS ? b[r * D_COLS + c] : null
-        const prev = b[(r - 1) * D_COLS + c]
-        if (cur && prev && cur.s === prev.s) run++
-        else {
-          if (run >= 3 && prev) for (let k = r - run; k < r; k++) out.add(k * D_COLS + c)
-          run = 1
-        }
-      }
-    }
-    return out
+    b[27]!.sp=3
   }
-
-  const sleep = (ms: number) => new Promise(res => setTimeout(res, ms))
-
-  /* Encuentra las corridas (filas/columnas de 3+) con su largo y dirección.
-     Sirve para crear los poderes: 4 → rayada, 5 → regalo, 6+ → cristal,
-     y las cruces (L/T) → bomba de chocolate. */
-  const findRuns = (b: (Tile | null)[]): { cells: number[]; len: number; dir: 'h' | 'v' }[] => {
-    const runs: { cells: number[]; len: number; dir: 'h' | 'v' }[] = []
-    for (let r = 0; r < D_ROWS; r++) {
-      let run = 1
-      for (let c = 1; c <= D_COLS; c++) {
-        const cur = c < D_COLS ? b[r * D_COLS + c] : null
-        const prev = b[r * D_COLS + c - 1]
-        if (cur && prev && cur.s === prev.s) run++
-        else {
-          if (run >= 3 && prev)
-            runs.push({ cells: Array.from({ length: run }, (_, k) => r * D_COLS + c - run + k), len: run, dir: 'h' })
-          run = 1
-        }
-      }
-    }
-    for (let c = 0; c < D_COLS; c++) {
-      let run = 1
-      for (let r = 1; r <= D_ROWS; r++) {
-        const cur = r < D_ROWS ? b[r * D_COLS + c] : null
-        const prev = b[(r - 1) * D_COLS + c]
-        if (cur && prev && cur.s === prev.s) run++
-        else {
-          if (run >= 3 && prev)
-            runs.push({ cells: Array.from({ length: run }, (_, k) => (r - run + k) * D_COLS + c), len: run, dir: 'v' })
-          run = 1
-        }
-      }
-    }
-    return runs
-  }
-
-  /* gravedad: baja lo que haya y rellena arriba (relleno sin matches casuales) */
   const applyGravity = (b: (Tile | null)[]) => {
     for (let c = 0; c < D_COLS; c++) {
       let write = D_ROWS - 1
@@ -623,21 +623,8 @@ function Workshop({
         }
       }
       for (let r = write; r >= 0; r--) {
-        const l1 = c >= 1 ? b[r * D_COLS + c - 1] : null
-        const l2 = c >= 2 ? b[r * D_COLS + c - 2] : null
-        const u1 = r + 1 < D_ROWS ? b[(r + 1) * D_COLS + c] : null
-        const u2 = r + 2 < D_ROWS ? b[(r + 2) * D_COLS + c] : null
-        let s = 0
-        let guard = 0
-        do {
-          s = Math.floor(Math.random() * D_SHAPES)
-          guard++
-        } while (
-          guard < 30 &&
-          ((l1 && l2 && l1.s === l2.s && s === l1.s) ||
-            (u1 && u2 && u1.s === u2.s && s === u1.s))
-        )
-        b[r * D_COLS + c] = { id: nextId.current++, s, sp: 0 }
+        const s=Math.floor(Math.random()*colors())
+        b[r * D_COLS + c] = { id: nextId.current++, s, sp: 0, entry:write+1 }
       }
     }
   }
@@ -650,7 +637,7 @@ function Workshop({
       }
     }
     /* el sobre de cristal SIEMPRE es jugable: se puede intercambiar con cualquiera */
-    return b.some(x => x && x.sp === 6)
+    return b.some(x => x && x.sp > 0)
   }
 
   const tryMatch = (b: (Tile | null)[], i: number, j: number): boolean => {
@@ -682,6 +669,12 @@ function Workshop({
     } else if (sp === 4) {
       for (let k = 0; k < D_COLS; k++) out.push(r * D_COLS + k)
       for (let k = 0; k < D_ROWS; k++) out.push(k * D_COLS + c)
+    } else if(sp===7){
+      const candidates=b.map((t,i)=>({i,weight:(t?.sp?3:0)+(t?.s===orderRef.current.target?2:0)+Math.random()}))
+       .filter(t=>t.i!==idx&&b[t.i]).sort((a,z)=>z.weight-a.weight)
+      if(candidates.length)out.push(candidates[0].i)
+    } else if(sp===8){
+      for(let j=0;j<b.length;j++)if(b[j]?.s===b[idx]?.s||Math.abs(j%8-c)<=1||Math.abs((j>>3)-r)<=1)out.push(j)
     } else if (sp === 6) {
       /* todas las fichas de un tipo: la de la ficha tocada o una al azar */
       let tipo = tipoForzada
@@ -694,66 +687,35 @@ function Workshop({
     return out
   }
 
-  /* Un paso de resolución: limpia matches, crea poderes, dispara efectos.
-     Devuelve las casillas borradas (0 si no hubo). */
-  const pasoResuelve = (b: (Tile | null)[], prefIdx: number | null): Set<number> => {
-    const runs = findRuns(b)
-    if (runs.length === 0) return new Set<number>()
-    const clear = new Set<number>()
-    for (const run of runs) for (const i of run.cells) clear.add(i)
-
-    /* poderes a crear: 1 por corrida que lo merezca, priorizando la más larga;
-       las cruces (misma ficha en corrida h y v) hacen bomba de chocolate */
-    const hCells = new Map<number, number>()
-    const vCells = new Map<number, number>()
-    for (const run of runs) {
-      const mapa = run.dir === 'h' ? hCells : vCells
-      for (const i of run.cells) mapa.set(i, Math.max(run.len, mapa.get(i) ?? 0))
-    }
-    const creaciones: { idx: number; sp: number }[] = []
-    const yaCreado = new Set<number>()
-    for (const [idx, lh] of hCells) {
-      const lv = vCells.get(idx)
-      if (lv && lh + lv >= 5 && !yaCreado.has(idx)) {
-        creaciones.push({ idx, sp: 3 })
-        yaCreado.add(idx)
+  // Sets grow during traversal, so each secondary power fires exactly once.
+  const expand=(b:(Tile|null)[],clear:Set<number>,explicit=new Map<number,number>(),skip=new Set<number>())=>{
+    const events:{at:number,power:number,to:number}[]=[]
+    for(const at of clear){
+      const power=explicit.get(at)||b[at]?.sp
+      if(!power||skip.has(at))continue
+      const hit=poderCells(b,at,power)
+      events.push({at,power,to:hit[0]??at})
+      hit.forEach(i=>clear.add(i))
+      if(power===7&&hit.length){
+        poderCells(b,hit[0],3).forEach(i=>clear.add(i))
+        events.push({at:hit[0],power:9,to:hit[0]})
       }
     }
-    const ordenadas = [...runs].sort((a, z) => z.len - a.len)
-    for (const run of ordenadas) {
-      let sp = 0
-      if (run.len >= 6) sp = 6
-      else if (run.len === 5) sp = 5
-      else if (run.len === 4) sp = run.dir === 'h' ? 1 : 2
-      if (!sp) continue
-      const idx = prefIdx !== null && run.cells.includes(prefIdx) ? prefIdx : run.cells[Math.floor(run.cells.length / 2)]
-      if (yaCreado.has(idx)) continue
-      creaciones.push({ idx, sp })
-      yaCreado.add(idx)
-    }
-
-    /* dispara los poderes que quedaron dentro del área limpia (en cadena) */
-    const activados: number[] = []
-    const procesados = new Set<number>()
-    for (;;) {
-      const pendientes: { idx: number; sp: number }[] = []
-      for (const i of clear) {
-        const tile = b[i]
-        if (tile && tile.sp > 0 && !procesados.has(i)) pendientes.push({ idx: i, sp: tile.sp })
-      }
-      if (pendientes.length === 0) break
-      for (const p of pendientes) {
-        procesados.add(p.idx)
-        activados.push(p.sp)
-        for (const j of poderCells(b, p.idx, p.sp)) clear.add(j)
-      }
-    }
-
+    delayBlast.current=events.length>0
+    showEffects(events)
+    if(events.length)fx('dulces',5)
+    return events
+  }
+  const pasoResuelve=(b:(Tile|null)[],prefIdx:number|null)=>{
+    const runs=patterns(b)
+    const clear=new Set(runs.flatMap(r=>r.cells))
+    if(!clear.size)return clear
+    const creaciones=craft(runs,prefIdx)
+    const activados=expand(b,clear)
     const gain = clear.size * 4 + activados.length * 10
     scoreRef.current += gain
     setScore(scoreRef.current)
     onScore(scoreRef.current)
-    setFlash(`+${gain}`)
     /* las fichas que se convierten en poder NO se borran */
     for (const c of creaciones) {
       clear.delete(c.idx)
@@ -770,10 +732,7 @@ function Workshop({
 
   const barajar = () => {
     const b = boardRef.current
-    do {
-      for (let i = 0; i < b.length; i++)
-        if (b[i]) b[i] = { id: nextId.current++, s: Math.floor(Math.random() * D_SHAPES), sp: b[i]!.sp }
-    } while (findMatches(b).size > 0 || !anyMove(b))
+    fill(b)
     setVer(v => v + 1)
     setStuck(false)
   }
@@ -794,9 +753,10 @@ function Workshop({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const resolverTodo = useCallback(async (prefIdx: number | null) => {
+  const resolverTodo = useCallback(async (prefIdx: number | null,chainStart=0) => {
     let w = 0
     for (;;) {
+      if(!living.current)return
       const b = boardRef.current
       const borrados = pasoResuelve(b, prefIdx)
       prefIdx = null
@@ -806,17 +766,18 @@ function Workshop({
       scoreRef.current += bonoCadena(w, mult)
       setScore(scoreRef.current)
       onScore(scoreRef.current)
-      fx("dulces",mult);setWave(mult)
-      await sleep(200)
+      fx("dulces",mult);setWave(w+chainStart)
+      await sleep(delayBlast.current?440:borrados.size>6?330:245)
+      if(!living.current)return
+      showEffects([])
       for (const i of borrados) b[i] = null
       setPopping(new Set())
       applyGravity(boardRef.current)
       setVer(v => v + 1)
-      await sleep(220)
+      await sleep(220);if(!living.current)return
       if (w > 20) { barajar(); break }
     }
     setWave(0)
-    setFlash(null)
     revisarAtasco()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -824,15 +785,7 @@ function Workshop({
   /* tablero inicial sin matches y con jugadas */
   useEffect(() => {
     const b: (Tile | null)[] = new Array(D_COLS * D_ROWS).fill(null)
-    do {
-      nextId.current = 1
-      for (let i = 0; i < b.length; i++) b[i] = { id: nextId.current++, s: Math.floor(Math.random() * D_SHAPES), sp: 0 }
-      let m = findMatches(b)
-      while (m.size > 0) {
-        for (const i of m) b[i] = { id: nextId.current++, s: Math.floor(Math.random() * D_SHAPES), sp: 0 }
-        m = findMatches(b)
-      }
-    } while (!anyMove(b))
+    fill(b)
     boardRef.current = b
     setVer(v => v + 1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -846,20 +799,24 @@ function Workshop({
 
   /* activa un poder directamente sobre el tablero (potenciador bomba) */
   const explotar = async (idx: number, sp: number) => {
-    const clear = new Set<number>([idx, ...poderCells(boardRef.current, idx, sp)])
+    const clear=new Set([idx])
+    expand(boardRef.current,clear,new Map([[idx,sp]]))
     const gain = clear.size * 4
     scoreRef.current += gain
     setScore(scoreRef.current)
     onScore(scoreRef.current)
-    fx("dulces",4);setFlash(`+${gain}`)
+    fx("dulces",4)
     job(clear,boardRef.current)
     setPopping(clear)
-    await sleep(200)
+    await sleep(410)
+    if(!living.current)return
+    showEffects([])
     for(const i of clear) boardRef.current[i]=null
     setPopping(new Set())
     applyGravity(boardRef.current)
     setVer(v => v + 1)
-    await resolverTodo(null)
+    await sleep(220)
+    if(living.current)await resolverTodo(null)
   }
 
   const cobrar = async (id: PotId): Promise<boolean> => {
@@ -994,6 +951,11 @@ function Workshop({
     }
     if (sel === idx) {
       setSel(null)
+      if(b[idx]?.sp){
+        busyRef.current=true
+        orderRef.current.moves--
+        try{await explotar(idx,b[idx]!.sp)}finally{busyRef.current=false}
+      }
       return
     }
     const r1 = Math.floor(sel / D_COLS)
@@ -1016,51 +978,48 @@ function Workshop({
     b[sel] = d
     b[idx] = a
     if(cristal||doble||findMatches(b).size)orderRef.current.moves--
-    const swapIdx = sel
     setSel(null)
     busyRef.current = true
     setVer(v => v + 1)
     try {
-      if (cristal && vecinas) {
-        /* sobre de cristal: borra todas las del tipo de la otra ficha */
-        const otra = a.sp === 6 ? d : a
-        const tipo = otra.sp === 6 ? -1 : otra.s
-        const clear = new Set<number>()
-        if (tipo >= 0) {
-          for (let k = 0; k < b.length; k++) if (b[k] && b[k]!.s === tipo) clear.add(k)
-        } else {
-          /* cristal + cristal: borra 2 tipos al azar */
-          const tipos = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, 2)
-          for (let k = 0; k < b.length; k++) if (b[k] && tipos.includes(b[k]!.s)) clear.add(k)
+      await sleep(155)
+      if(!living.current)return
+      if (cristal || doble) {
+        const clear=new Set([idx,sel])
+        if(cristal){
+          const other=a.sp===6?d:a
+          for(let j=0;j<64;j++)if(other.sp===6||b[j]?.s===other.s){
+            clear.add(j)
+            if(other.sp&&other.sp!==6&&b[j]&&!b[j]!.sp)b[j]!.sp=other.sp
+          }
+        }else{
+          const power=[a.sp,d.sp].some(x=>[3,5,8].includes(x))?5:4
+          poderCells(b,idx,power).forEach(j=>clear.add(j))
         }
-        clear.add(sel)
-        clear.add(idx)
-        const gain = clear.size * 4
-        scoreRef.current += gain
-        setScore(scoreRef.current)
-        onScore(scoreRef.current)
-        setFlash(`+${gain}`)
-        job(clear,b)
-        setPopping(clear)
-        await sleep(220)
-        for (const k of clear) b[k] = null
-        setPopping(new Set())
-        applyGravity(b)
-        setVer(v => v + 1)
-        await sleep(200)
-        await resolverTodo(null)
-      } else if (doble) {
-        /* poder + poder: los dos efectos se disparan en el sitio del cruce */
-        await explotar(idx, Math.max(a.sp, d.sp) >= 5 ? 5 : 4)
-        await resolverTodo(null)
+        const chain=expand(b,clear)
+        if(!cristal){
+          const wide=[a.sp,d.sp].some(x=>[3,5,8].includes(x))
+          showEffects([...chain,{at:idx,power:wide?5:4,to:idx}])
+        }
+        setWave(2)
+        const gain=clear.size*4
+        scoreRef.current+=gain;setScore(scoreRef.current);onScore(scoreRef.current)
+        job(clear,b);setPopping(clear)
+        await sleep(445)
+        if(!living.current)return
+        showEffects([])
+        for(const i of clear)b[i]=null
+        setPopping(new Set());applyGravity(b);setVer(v=>v+1)
+        await sleep(240)
+        if(living.current)await resolverTodo(null,2)
       } else if (findMatches(b).size === 0) {
         /* no alineó: vuelve (animado por la transición CSS) */
-        await sleep(220)
+        await sleep(220);if(!living.current)return
         b[sel] = a
         b[idx] = d
         setVer(v => v + 1)
       } else {
-        await resolverTodo(swapIdx)
+        await resolverTodo(idx)
       }
     } finally {
       busyRef.current = false
@@ -1068,7 +1027,7 @@ function Workshop({
   }
 
   const nombresPoder: Record<number, string> = {
-    1: 'fila', 2: 'columna', 3: 'bomba', 4: 'cruz', 5: 'súper', 6: 'color',
+    1: 'fila', 2: 'columna', 3: 'bomba', 4: 'cruz', 5: 'súper', 6: 'color',7:'avión',8:'supernova',
   }
 
   return (
@@ -1082,7 +1041,7 @@ function Workshop({
         </button>
       </div>
 
-      <div className="job" aria-live="polite"><Token kind={(orderNumber-1)%6}/><b>× {needed}</b>
+      <div className="job" aria-live="polite"><Token kind={orderRef.current.target}/><b>× {needed}</b>
         {seal?<strong>✓ {seal>1?'+24':''}</strong>:<span>✦ +24 · ⇄ {Math.max(0,moves)}</span>}
       </div>
       {stuck && (
@@ -1095,7 +1054,7 @@ function Workshop({
       <div className="gm-board">
         <div
           style={{ position: 'relative', paddingBottom: '100%' }}
-          role="grid"
+          role="grid" data-chain={wave||1}
         >
           {boardRef.current.map((tile, i) => {
             if (!tile) return null
@@ -1108,6 +1067,7 @@ function Workshop({
                 type="button"
                 className={`gm-tile ${sel === i ? 'gm-tile-sel' : ''} ${pickA === i ? 'gm-tile-sel' : ''} ${popping.has(i) ? 'gm-tile-pop' : ''}`}
                 style={{
+                  ...({"--fall":-(tile.entry||1)*100+"%"} as React.CSSProperties),
                   width: `${size}%`,
                   height: `${size}%`,
                   transform: `translate(${c * 100}%, ${r * 100}%)`,
@@ -1131,15 +1091,26 @@ function Workshop({
                   if (dest>=0 && dest<D_ROWS*D_COLS && Math.abs(dest%D_COLS-c)<=1) void tap(dest,i)
                 }}
                 onClick={e=>{if(!skipClick.current || e.detail===0) void tap(i)}}
-                data-gem={tile.s} data-cell={i}
+                data-origin={popping.values().next().value===i?'yes':undefined}
+                data-power={tile.sp} data-gem={tile.s} data-cell={i}
                 aria-label={tile.sp ? `poder ${nombresPoder[tile.sp] ?? ''}` : `${tile.s + 1}`}
               >
                 <Token kind={tile.sp===6?6:tile.s}/>
-                {tile.sp>0&&<b className="power">{['','↔','↕','✹','✚','✸','✦'][tile.sp]}</b>}
+                {tile.sp>0&&<Power sp={tile.sp}/>}
               </button>
             )
           })}
-          {flash && <div className="gm-flash">{flash}</div>}
+          {effects.some(e=>e.power===6||e.power===8)&&<svg className="prism54" viewBox="0 0 8 8" aria-hidden>
+            {effects.filter(e=>e.power===6||e.power===8).slice(0,2).map(e=><g key={e.at}>
+             {[...popping].slice(0,32).map((n,i)=><line key={n} x1={e.at%8+.5} y1={(e.at>>3)+.5} x2={n%8+.5} y2={(n>>3)+.5} stroke={'hsl('+i*49+' 100% 77%)'} strokeWidth=".065" pathLength="1"/>)}
+            </g>)}
+          </svg>}
+          {[...popping].slice(0,24).map(i=><span key={'dust'+i} className="gemDust" style={{left:(i%8+.5)*12.5+'%',top:((i>>3)+.5)*12.5+'%',color:['#ff7c94','#53eaff','#69ff98','#ffdc69','#de9aff','#ff9464'][boardRef.current[i]?.s||0]}}>
+            {[0,1,2,3].map(n=><i key={n} style={{rotate:(n*90+i*17)+'deg'}}/>)}</span>)}
+          {effects.slice(0,16).map(({at,to,power},i)=><span key={i} className={'blast fx'+power}
+            style={{left:(at%8+.5)*12.5+'%',top:((at>>3)+.5)*12.5+'%', '--dx':(to%8-at%8)*100+'%', '--dy':((to>>3)-(at>>3))*100+'%'} as React.CSSProperties}>
+            {power===7?<Power sp={7}/>:power<=2?<><i/><b><Power sp={1}/></b><b><Power sp={1}/></b></>:<><i/><i/></>}</span>)}
+
         </div>
       </div>
 
@@ -1194,7 +1165,7 @@ function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; o
   const pairs = cards.length/2
 
   const deal = useCallback(() => {
-    const n = Math.min(5+Math.floor(scoreRef.current/210),12)
+    const n = Math.min(5+Math.min(1,Math.floor(scoreRef.current/2300))+heat(scoreRef.current),12)
     const shapes: number[] = []
     const pool = [...Array(12).keys()]
     for (let i = pool.length - 1; i > 0; i--) {
@@ -1275,7 +1246,7 @@ function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; o
           {t.finish}
         </button>
       </div>
-      {turn%2===0?<Mosaic key={turn} lv={turn} done={gain=>{
+      {turn%2===0?<Mosaic key={turn} lv={turn} stage={heat(score)} done={gain=>{
         scoreRef.current+=gain;setScore(scoreRef.current);onScore(scoreRef.current)
         setTimeout(()=>{setTurn(turn+1);deal()},1250)
       }}/>:<>
@@ -1334,7 +1305,6 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
   const [score, setScore] = useState(0)
   const [combo, setCombo] = useState(1)
   const [popping, setPopping] = useState<Set<number>>(new Set())
-  const [flash, setFlash] = useState<string | null>(null)
   const [shake, setShake] = useState(0) /* n.º de «taps sin cruz» (reinicia la animación) */
   const [ver, setVer] = useState(0)
 
@@ -1381,7 +1351,7 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
         }
       }
       for (let r = write; r >= 0; r--) {
-        b[r * X_COLS + c] = { id: nextId.current++, s: Math.floor(Math.random() * X_SHAPES), sp: 0 }
+        b[r * X_COLS + c] = { id: nextId.current++, s: Math.floor(Math.random() * (X_SHAPES+heat(scoreRef.current))), sp: 0 }
       }
     }
   }
@@ -1400,29 +1370,27 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
     }
     busyRef.current = true
     const mult = Math.min(comboRef.current, 5)
-    comboRef.current = mult+1
-    const rapid=performance.now()-lastCross.current<2400 && lastCross.current>0
+    comboRef.current++
+    const rapid=performance.now()-lastCross.current<2400-heat(scoreRef.current)*180 && lastCross.current>0
     lastCross.current=performance.now()
     fx("cruzada",mult)
     const gain = cross.size * mult+(rapid?3:0)
     scoreRef.current += gain
     setScore(scoreRef.current)
     onScore(scoreRef.current)
-    setCombo(mult)
+    setCombo(comboRef.current-1)
     fire(idx);setPopping(cross)
-    setFlash((rapid?"⚡ ":"")+`+${gain}`)
     await sleep(235);fire(-1)
     setPopping(new Set())
     for (const i of cross) b[i] = null
     applyGravity(b)
     setVer(v => v + 1)
-    setFlash(null)
     await sleep(200)
     /* sin cruces posibles: se baraja (nunca se atora, nunca se pierde) */
     if (!anyCross(b)) {
       do {
         for (let i = 0; i < b.length; i++) {
-          b[i] = { id: nextId.current++, s: Math.floor(Math.random() * X_SHAPES), sp: 0 }
+          b[i] = { id: nextId.current++, s: Math.floor(Math.random() * (X_SHAPES+heat(scoreRef.current))), sp: 0 }
         }
       } while (!anyCross(b))
       setVer(v => v + 1)
@@ -1436,7 +1404,7 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
     do {
       nextId.current = 1
       for (let i = 0; i < b.length; i++) {
-        b[i] = { id: nextId.current++, s: Math.floor(Math.random() * X_SHAPES), sp: 0 }
+        b[i] = { id: nextId.current++, s: Math.floor(Math.random() * (X_SHAPES+heat(scoreRef.current))), sp: 0 }
       }
     } while (!anyCross(b))
     boardRef.current = b
@@ -1459,7 +1427,7 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
           key={shake}
           className={shake > 0 ? 'gm-shake-once' : ''}
           style={{ position: 'relative', paddingBottom: '100%' }}
-          role="grid"
+          role="grid" data-chain={combo}
         >
           {boardRef.current.map((tile, i) => {
             if (!tile) return null
@@ -1483,7 +1451,7 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
             )
           })}
           {beam>=0&&<><div className="laser" style={{top:(Math.floor(beam/7)+.5)*size+'%'}}/><div className="laser vertical" style={{left:(beam%7+.5)*size+'%'}}/></>}
-          {flash && <div className="gm-flash">{flash}</div>}
+
         </div>
       </div>
       {/* ver: fuerza re-render al cambiar el tablero */}
@@ -1498,14 +1466,30 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
 export default function GamesHub(props: GamesHubProps) {
   const t = DICTS[props.lang]
   const [muted,mute]=useState(false)
-  const [gain,award]=useState(0)
+  const [mix,adjust]=useState(defaults)
+  const [mixer,showMixer]=useState(false)
+  const panel=useRef<HTMLDialogElement>(null)
+  const labels={
+    es:['Audio','Música','Efectos','Vibración','Silenciar'],en:['Audio','Music','Effects','Vibration','Mute'],
+    fr:['Audio','Musique','Effets','Vibration','Muet'],it:['Audio','Musica','Effetti','Vibrazione','Silenzia'],
+    pt:['Áudio','Música','Efeitos','Vibração','Silenciar'],de:['Audio','Musik','Effekte','Vibration','Stumm']
+  }[props.lang]
+  useEffect(()=>{
+   try{
+    const m=JSON.parse(localStorage.getItem('nh-mix')||'{}')
+    if([m.music,m.effects].every(v=>Number.isFinite(v)&&v>=0&&v<=100)){setMix(m);adjust(m)}
+   }catch{}
+   return ()=>{track();holdAudio(false)}
+  },[])
+  const updateMix=(val:Partial<typeof defaults>)=>{const m={...mix,...val};setMix(m);adjust(m)}
+  const toggleMute=()=>{
+   switchAudio(!muted);mute(!muted)
+   try{localStorage.setItem('nh-muted',muted?'0':'1')}catch{}
+  }
+
   useEffect(()=>{try{mute(localStorage.getItem('nh-muted')==='1')}catch{}},[])
   const sound=<button type="button" className="gm-ask sound" aria-label={{es:'Sonido',en:'Sound',pt:'Som',it:'Suono',fr:'Son',de:'Ton'}[props.lang]} aria-pressed={!muted}
-    onClick={()=>{
-      switchAudio(!muted);mute(!muted)
-      try{localStorage.setItem('nh-muted',muted?'0':'1')}catch{}
-      if(muted)fx(activeGame||'bolitas')
-    }}>
+    onClick={()=>{showMixer(true);panel.current?.showModal()}}>
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 9H7L12 5V19L7 15H3Z"/><path d={muted?'M16 9L22 15M22 9L16 15':'M16 9Q19 12 16 15M19 6Q25 12 19 18'}/>
     </svg></button>
@@ -1527,6 +1511,12 @@ export default function GamesHub(props: GamesHubProps) {
   const [activeGame, setActiveGame] = useState<GameId | null>(null)
   const [roundKey, setRoundKey] = useState(0)
   const [result, setResult] = useState<{ game: GameId; score: number } | null>(null)
+  useEffect(()=>{
+    const sync=()=>holdAudio(!!help||mixer||document.hidden)
+    sync()
+    document.addEventListener('visibilitychange',sync)
+    return ()=>document.removeEventListener('visibilitychange',sync)
+  },[help,mixer])
   const [bests, setBests] = useState<Partial<Record<GameId, number>>>({})
   const [buyErrorItem, setBuyErrorItem] = useState<string | null>(null)
   const [buyingItem, setBuyingItem] = useState<string | null>(null)
@@ -1559,7 +1549,7 @@ export default function GamesHub(props: GamesHubProps) {
   }, [])
 
   const openGame = useCallback((id: GameId) => {
-    switchAudio(muted);award(0)
+    switchAudio(muted);track(id)
     liveRef.current = 0
     setLive(0)
     setPaid(undefined)
@@ -1578,7 +1568,7 @@ export default function GamesHub(props: GamesHubProps) {
   }, [])
 
   const handleScore = useCallback((s: number) => {
-    if(s>liveRef.current)award(s-liveRef.current)
+
     liveRef.current = s
     setLive(s)
   }, [])
@@ -1594,13 +1584,13 @@ export default function GamesHub(props: GamesHubProps) {
     finished.current=true
     const score=Math.max(0,Math.round(liveRef.current))
     setBests(saveBest(game,score))
-    setResult({game,score})
+    track();setResult({game,score})
     void collect(game,score)
   },[collect])
   useEffect(()=>{
     if(!activeGame || result) return
     const onKey=(ev:KeyboardEvent)=>{
-      if(ev.key==='Escape' && !dialog.current?.open) handleFinish(activeGame)
+      if(ev.key==='Escape' && !dialog.current?.open && !panel.current?.open) handleFinish(activeGame)
     }
     window.addEventListener('keydown',onKey)
     return ()=>window.removeEventListener('keydown',onKey)
@@ -1648,7 +1638,18 @@ export default function GamesHub(props: GamesHubProps) {
   return (
     <div className="gm-root" data-world={activeGame || undefined}>
       <style>{GM_CSS}</style>
+      {activeGame&&!result&&<Feedback key={roundKey} score={live} id={activeGame} lang={props.lang}/>}
       {activeGame&&<Scenery key={activeGame} id={activeGame} scene={sceneFor(live)}/>}
+      <dialog className="gm-help mix-panel" ref={panel} aria-label={labels[0]} onClose={()=>showMixer(false)} onClick={e=>{if(e.target===panel.current)panel.current.close()}}>
+        <article>
+          <button className="gm-ask" aria-label={t.back} onClick={()=>panel.current?.close()}>×</button>
+          <h2>{labels[0]}</h2>
+          {(['music','effects'] as const).map((k,i)=><label key={k}>{labels[i+1]} · {mix[k]}%
+           <input type="range" value={mix[k]} disabled={muted} onChange={e=>updateMix({[k]:Number(e.currentTarget.value)})}/></label>)}
+          {mixer&&typeof navigator.vibrate==='function'&&<label>{labels[3]}<input type="checkbox" checked={mix.haptic} onChange={()=>updateMix({haptic:!mix.haptic})}/></label>}
+          <label>{labels[4]}<input type="checkbox" checked={muted} onChange={toggleMute}/></label>
+        </article>
+      </dialog>
       <dialog className="gm-help" ref={dialog} aria-labelledby="help-title" onClose={()=>setHelp(null)} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
         <article data-world={help}>
           <button className="gm-ask" aria-label={t.back} onClick={()=>dialog.current?.close()}>×</button>
@@ -1801,11 +1802,8 @@ export default function GamesHub(props: GamesHubProps) {
             {sound}{ask(activeGame)}
           </div>
           <div className="gm-quest">
-            {live>0&&gain>0&&<div className="prize" key={live} aria-hidden>+{gain}
-              {Array.from({length:10},(_,i)=><i key={i} style={{rotate:i*36+'deg'}}/>)}
-            </div>}
             <Mark id={activeGame}/>
-            <div className="gm-meter" data-points={live}>
+            <div className="gm-meter" style={{"--glow":glow[heat(live)]} as React.CSSProperties} data-points={live}><i className="pressure-dot"/>
               <div className="land-score"><b>{t.points} · {live}</b>
               <span><svg aria-hidden width="16" height="15" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="1" y="1" width="18" height="16" rx="4"/><circle cx="6" cy="6" r="1.4"/><path d="m2 14 5-5 3 3 4-6 5 7"/></svg>
               {(Math.floor(live/SCENE_STEP)+1)*SCENE_STEP}</span></div>
@@ -1814,10 +1812,10 @@ export default function GamesHub(props: GamesHubProps) {
           </div>
           {(activeGame==='luces'||activeGame==='eco'||activeGame==='miel') && (()=>{
             const Game={luces:Lights,eco:Echo,miel:Studio}[activeGame]
-            return <Game key={roundKey} paused={!!help} finish={t.finish} onScore={report} onFinish={()=>handleFinish(activeGame)}/>
+            return <Game key={roundKey} paused={!!help||mixer} finish={t.finish} onScore={report} onFinish={()=>handleFinish(activeGame)}/>
           })()}
           {activeGame === 'bolitas' && (
-            <Tide paused={!!help} finish={t.finish} key={`bolitas-${roundKey}`} onFinish={() => handleFinish('bolitas')} onScore={report} />
+            <Tide paused={!!help||mixer} finish={t.finish} key={`bolitas-${roundKey}`} onFinish={() => handleFinish('bolitas')} onScore={report} />
           )}
           {activeGame === 'dulces' && (
             <Workshop key={`dulces-${roundKey}`} t={t} onFinish={() => handleFinish('dulces')} onScore={report} coins={props.coins} onSpendCoins={props.onSpendCoins} />

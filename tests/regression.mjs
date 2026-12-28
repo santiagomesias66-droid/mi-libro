@@ -15,7 +15,7 @@ const server = spawn(process.execPath,['node_modules/next/dist/bin/next','start'
 let cookie = ''
 async function api(path,body,status=200) {
   const form = body instanceof FormData
-  const res = await fetch(base+'/api/'+path,{method:body?'POST':'GET',headers:{cookie,...(form?{}:{'content-type':'application/json'})},body:form?body:JSON.stringify(body)})
+  const res = await fetch(base+'/api/'+path,{method:path==='settings'?'PATCH':body?'POST':'GET',headers:{cookie,...(form?{}:{'content-type':'application/json'})},body:form?body:JSON.stringify(body)})
   const data = await res.text()
   assert.equal(res.status,status,path+' '+data.slice(0,140))
   if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0]
@@ -41,7 +41,7 @@ try {
   const {url}=await api('upload',form)
   assert.equal((await api('upload',form)).url,url)
   const entry={type:'photo',content:url,marco:36,x:54,y:30,width:55,size:1,rotation:10,color:'default',pageNum:7}
-  const data={username,bookId,settings:{...state.settings,totalSheets:5,title:'Recuerdos'},entries:[entry,{...entry,type:'text',content:'hola',font:'hand',marco:0}],coins:1250,owned:['gato'],frames:[36],stickers:{230:2},day:'2026-12-27'}
+  const data={username,bookId,settings:{...state.settings,totalSheets:5,bgStyle:'jardin',title:'Recuerdos'},entries:[entry,{...entry,type:'text',content:'hola',font:'hand',marco:0}],coins:1250,owned:['gato'],frames:[36],stickers:{230:2},day:'2026-12-27'}
   await api('guest-import',{...data,entries:[entry,{...entry,content:'/api/photos/'+crypto.randomUUID()}]},409)
   assert.equal((await api('state')).entries.length,0)
   assert.equal((await api('state')).me.coins,0)
@@ -51,6 +51,14 @@ try {
   assert.equal(check.entries.find(e=>e.type==='photo').marco,36)
   assert.equal(check.entries.find(e=>e.type==='text').font,'hand')
   assert.equal(check.settings.totalSheets,5)
+  assert.equal(check.settings.bgStyle,'jardin')
+  for(const bgStyle of ['estrellas','galaxia','planetas','aurora','bosque','jardin']){
+    assert.equal((await api('settings',{bgStyle})).bgStyle,bgStyle)
+    const saved=await api('state')
+    assert.equal(saved.settings.bgStyle,bgStyle)
+    assert.equal(saved.me.coins,check.me.coins)
+    assert.deepEqual(saved.entries,check.entries)
+  }
   assert.equal(check.me.coins,1250)
   assert(check.me.owned.includes('gato'))
   assert.deepEqual((await api('unlocks')).stickers,{'230':2})
