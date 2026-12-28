@@ -24,6 +24,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import { payout, rewardDay } from './rewards'
 import dynamic from 'next/dynamic'
 import type { GameId, ShopItem } from './games'
 import CATALOGO from '../public/catalogo-assets.json'
@@ -2711,7 +2712,7 @@ function todayISO() {
 /* El día LOCAL de este dispositivo (YYYY-MM-DD). Sirve para contar las
    monedas de HOY: que «hoy» sea el día de cada jugador, no el del servidor. */
 function localDay(): string {
-  return todayISO()
+  return rewardDay()
 }
 
 /* Reduce y comprime la foto en el propio móvil/PC antes de enviarla
@@ -3425,6 +3426,7 @@ export default function Home() {
       const tag = (document.activeElement?.tagName ?? '').toLowerCase()
       if (tag === 'input' || tag === 'textarea') return
       if (textEdit || stickerFor !== null || settingsOpen || lightbox) return
+      if (tab !== 'libro') return
       if (ev.key === 'ArrowRight') flipTo(1)
       if (ev.key === 'ArrowLeft') flipTo(-1)
       if (ev.key === '+' || ev.key === '=') setZoomClamped(zoom + 0.1)
@@ -3432,7 +3434,7 @@ export default function Home() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flipTo, textEdit, stickerFor, settingsOpen, lightbox, zoom])
+  }, [tab, flipTo, textEdit, stickerFor, settingsOpen, lightbox, zoom])
 
   /* ---- Cerrar menú «+» al hacer clic afuera ---- */
   useEffect(() => {
@@ -4002,52 +4004,41 @@ export default function Home() {
     if (el) el.scrollTop = el.scrollHeight
   }, [chatMsgs])
 
-  /* Ganar monedas al terminar un minijuego. Con cuenta: el servidor calcula
-     y guarda (cada 10 puntos = 1 moneda) y devuelve cuántas van HOY.
-     Invitado: se guardan en el dispositivo y luego viajan de regalo a la
-     cuenta cuando se crea. */
-  async function earnCoins(game: GameId, score: number) {
-    if (guestRef.current) {
-      const ganadas = score > 0 ? Math.max(2, Math.min(600, Math.round(score / 10))) : 0
-      if (ganadas > 0) {
-        const total = (Number(localStorage.getItem(LS_COINS)) || 0) + ganadas
-        try {
-          localStorage.setItem(LS_COINS, String(total))
-        } catch { return showToast(t('save-failed')) }
-        setCoins(total)
-        /* contabilidad de HOY (se reinicia al cambiar el día) */
-        try {
-          const dstr = localDay()
-          const raw = localStorage.getItem(LS_COINS_TODAY)
-          const obj = raw ? (JSON.parse(raw) as { d?: string; n?: number }) : null
-          const n = obj && obj.d === dstr && typeof obj.n === 'number' ? obj.n + ganadas : ganadas
-          localStorage.setItem(LS_COINS_TODAY, JSON.stringify({ d: dstr, n }))
-          setCoinsToday(n)
-        } catch {
-          setCoinsToday(v => v + ganadas)
-        }
-        showToast(t('coins-earned', { n: ganadas }))
-      }
-      return
-    }
+  async function earnCoins(game: GameId, score: number, roundKey:string):Promise<number|null> {
+    if (!score) return 0
     try {
-      const r = await apiFetch('/api/games/score', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ game, score, day: localDay() }),
+      if (guestRef.current) {
+        const day=rewardDay()
+        const previous=localStorage.getItem(LS_COINS_TODAY)
+        const data=JSON.parse(previous || '{}')
+        if (data.key===roundKey) return data.paid
+        const today=data.d===day ? Number(data.n)||0 : 0
+        const paid=payout(score,today)
+        const total=(Number(localStorage.getItem(LS_COINS))||0)+paid
+        localStorage.setItem(LS_COINS_TODAY,JSON.stringify({d:day,n:today+paid,key:roundKey,paid}))
+        try { localStorage.setItem(LS_COINS,String(total)) }
+        catch (err) {
+          if(previous) localStorage.setItem(LS_COINS_TODAY,previous)
+          else localStorage.removeItem(LS_COINS_TODAY)
+          throw err
+        }
+        setCoins(total)
+        setCoinsToday(today+paid)
+        return paid
+      }
+      const r=await apiFetch('/api/games/score',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({game,score,roundKey}),signal:AbortSignal.timeout?.(15000)
       })
-      if (!r.ok) return
-      const j = await r.json()
-      if (typeof j?.total === 'number') setCoins(j.total)
-      if (typeof j?.today === 'number') setCoinsToday(j.today)
-      if (typeof j?.coins === 'number' && j.coins > 0) showToast(t('coins-earned', { n: j.coins }))
-    } catch {
-      /* sin conexión: el puntaje se pierde pero la app sigue */
-    }
+      if (!r.ok) return null
+      const data=await r.json()
+      if(!Number.isInteger(data.coins)) return null
+      setCoins(data.total)
+      setCoinsToday(data.today)
+      return data.coins
+    } catch { return null }
   }
 
-  /* Comprar un sticker de la tienda con monedas. Devuelve true si quedó.
-     Invitado: se compra con las monedas guardadas en este dispositivo. */
   async function buyItem(itemId: string): Promise<boolean> {
     if (guestRef.current) {
       const item = SHOP_ITEMS.find(s => s.id === itemId)
@@ -4350,8 +4341,8 @@ export default function Home() {
   const selected = entries.find(e => e.id === selectedId) ?? null
 
   return (
-    <div className="app-root" data-pal={settings.palette || 'rosa'}>
-      <SpaceBackground />
+    <div className="app-root" data-tab={tab} data-pal={settings.palette || 'rosa'}>
+      {tab !== 'juegos' && <SpaceBackground />}
 
       {/* Fondos extra: planetas flotando o el universo girando (elegidos en Ajustes).
           El movimiento es CSS puro: nadie tiene que crear las animaciones a mano. */}
@@ -4429,18 +4420,22 @@ export default function Home() {
 
       {/* Aviso para conectar a la pareja DESPUÉS de que ambos crearon cuenta */}
       {me && !me.partner && (
-        <div className="link-banner">
+        <>
+        <button className="account-notice-trigger" popoverTarget="account-notice" aria-label={t('acct-link-btn')}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a8 6 0 0 1 14-4M19 14v8m-4-4h8"/></svg></button>
+        <div className="link-banner" popover="auto" id="account-notice">
           <span>{t('link-banner')}</span>
-          <button onClick={() => { setLinkMsg(null); setSettingsOpen(true) }}>{t('acct-link-btn')}</button>
-        </div>
+          <button onClick={() => { document.getElementById("account-notice")?.hidePopover(); setLinkMsg(null); setSettingsOpen(true) }}>{t('acct-link-btn')}</button>
+        </div></>
       )}
 
       {/* Modo invitado: aviso amable con acceso rápido a la cuenta */}
       {guest && (
-        <div className="link-banner guest-banner">
+        <>
+        <button className="account-notice-trigger" popoverTarget="account-notice" aria-label={t('tab-register')}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a8 6 0 0 1 14-4M19 14v8m-4-4h8"/></svg></button>
+        <div className="link-banner guest-banner" popover="auto" id="account-notice">
           <span>{offline ? t('guest-offline') : t('guest-banner')}</span>
-          <button onClick={() => { openSettings(); setAcctScroll(true) }}>{t('tab-register')}</button>
-        </div>
+          <button onClick={() => { document.getElementById("account-notice")?.hidePopover(); openSettings(); setAcctScroll(true) }}>{t('tab-register')}</button>
+        </div></>
       )}
 
       {tab === 'libro' ? (
@@ -4498,7 +4493,7 @@ export default function Home() {
         </main>
       ) : tab === 'juegos' ? (
         <main className="games-stage">
-          <GamesHub lang={lang} coins={coins} coinsToday={coinsToday} owned={owned} shopItems={SHOP_ITEMS} onEarn={earnCoins} onBuy={buyItem} onSpendCoins={spendCoins} />
+          <GamesHub renderItem={id=><StickerArt id={id}/>} retry={t('retry')} lang={lang} coins={coins} coinsToday={coinsToday} owned={owned} shopItems={SHOP_ITEMS} onEarn={earnCoins} onBuy={buyItem} onSpendCoins={spendCoins} />
         </main>
       ) : (
         <main className="people-stage">
