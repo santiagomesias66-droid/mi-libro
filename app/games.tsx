@@ -1,22 +1,8 @@
 'use client'
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   ZONA DE JUEGOS — 4 juegos INFINITOS (app/games.tsx)
-
-   bolitas : se caen bolitas tiernas; dos iguales se unen y «se hacen» una
-             más grande (física propia en <canvas>). Se acaba solo si se
-             llenan.
-   dulces  : estilo candy — intercambia dulces vecinos, alinea 3+ y dispara
-             combos en cadena. No se pierde nunca: infinito.
-   cruzada : toca una bolita y se cruza su fila y su columna; todas las
-             iguales dentro de la cruz se van. Infinito.
-   piezas  : unir piezas — voltea las parejas iguales; cada nivel es más
-             grande. Niveles infinitos.
-
-   Todos acumulan PUNTOS y cada 10 puntos el servidor da 1 moneda al salir
-   («Cobrar y salir»). El hub muestra las monedas juntadas HOY. El arte es
-   SVG/canvas dibujado a mano (caritas y formas pastel): SIN emojis.
-   ═══════════════════════════════════════════════════════════════════════════ */
+import {Scenery,SCENE_STEP,sceneFor} from './scenery'
+import {Tide} from './tide'
+import {fx,switchAudio} from './sfx'
+import {Mark,Token,Charm} from './marks'
 
 import {
   useCallback,
@@ -25,7 +11,9 @@ import {
   useState,
 } from 'react'
 
-export type GameId = 'bolitas' | 'dulces' | 'piezas' | 'cruzada'
+import {Lights,Echo,Studio,Mosaic} from './arcade'
+const order=['bolitas','dulces','piezas','cruzada','luces','eco','miel'] as const
+export type GameId = typeof order[number]
 
 export interface ShopItem {
   id: string
@@ -36,12 +24,14 @@ export interface ShopItem {
 type Lang = 'es' | 'en' | 'pt' | 'fr' | 'it' | 'de'
 
 export interface GamesHubProps {
+  renderItem: (id:string)=>React.ReactNode
+  retry:string
   lang: Lang
   coins: number
   coinsToday: number
   owned: string[]
   shopItems: ShopItem[]
-  onEarn: (game: GameId, score: number) => void
+  onEarn: (game: GameId, score: number, roundKey:string) => Promise<number|null>
   onBuy: (itemId: string) => Promise<boolean>
   onSpendCoins?: (n: number) => Promise<boolean>
 }
@@ -59,7 +49,6 @@ interface Dict {
   exit: string
   record: string
   points: string
-  level: string
   pieces: string
   finish: string
   over: string
@@ -95,7 +84,7 @@ const DICTS: Record<Lang, Dict> = {
   es: {
     hubTitle: 'Zona de juegos',
     coins: 'monedas',
-    coinRate: 'Cada 10 puntos = 1 moneda',
+    coinRate: 'Cada 100 puntos ganas 1 moneda al terminar. Máximo 12 por partida y 60 al día entre los siete juegos. El límite se reinicia a medianoche en Colombia.',
     tabGames: 'Juegos',
     tabShop: 'Tienda',
     play: 'Jugar',
@@ -103,7 +92,6 @@ const DICTS: Record<Lang, Dict> = {
     exit: 'Salir',
     record: 'Récord',
     points: 'Puntos',
-    level: 'Nivel',
     pieces: 'piezas',
     finish: 'Cobrar y salir',
     over: 'Se llenó de bolitas',
@@ -125,18 +113,18 @@ const DICTS: Record<Lang, Dict> = {
     noCoins: 'Te faltan monedas: ¡juega más!',
     veryGood: '¡Qué bien!',
     playAgain: 'Jugar otra vez',
-    games: { bolitas: 'Bolitas', dulces: 'Dulces', piezas: 'Unir piezas', cruzada: 'Cruzada' },
-    instructions: {
-      bolitas: 'Suelta bolitas tiernas: dos iguales se unen y se hacen una más grande. Si se pasan de la línea punteada, se acabó. Puntos infinitos.',
-      dulces: 'Intercambia dos dulces vecinos para alinear 3 o más iguales. Con 4 crean fichas mágicas: rayos que borran filas y columnas, bombas y sorpresas. Las cadenas multiplican los puntos. Nunca se pierde.',
-      cruzada: 'Toca una bolita y se cruza su fila y su columna: todas las iguales que estén en la cruz se van. Cruces seguidos multiplican los puntos. Infinito.',
-      piezas: 'Voltea las piezas y une las parejas iguales. Cada nivel tiene más piezas y da más puntos. Niveles infinitos.',
+    games:  {luces:"Luciérnagas",eco:"Eco polar",miel:"Estudio de cerámica", bolitas:"Marea de color", dulces:"Taller de joyas", piezas: 'Unir piezas', cruzada: 'Cruzada' },
+    instructions:  {luces:"Enciende todas las luciérnagas antes de agotar tus movimientos. Cada toque cambia la luz elegida y sus vecinas arriba, abajo y a los lados. ↶ deshace un toque y ⟳ reinicia el tablero.",eco:"Mira qué números se iluminan. Cuando aparezca ←, tócalos en orden inverso. Si ves 2, 5, 7, toca 7, 5, 2. Tienes tres vidas.",miel:"Toca las piezas descubiertas. Tres iguales desaparecen de la bandeja. Vacía el estudio sin llenar los siete espacios. Usa ↶ hasta tres veces por tablero para devolver la última pieza disponible.",
+      bolitas:"Apunta y suelta para juntar tres o más burbujas del mismo color. Usa las paredes para rebotar. Las burbujas sin apoyo caen. El número ↓ indica los fallos que quedan antes de que baje el techo. Despeja el tablero antes de alcanzar la línea.",
+      dulces:"Desliza una gema o toca dos vecinas. Alinea tres para recogerlas y cuatro o más para crear poderes. Reúne las gemas del encargo. Si lo terminas antes de que el contador llegue a cero, ganas 24 puntos extra. Después puedes seguir sin penalización.",
+      cruzada: 'Toca una bolita y se cruza su fila y su columna: todas las iguales que estén en la cruz se van. Haz otro cruce en menos de 2,4 segundos para ganar 3 puntos extra.',
+      piezas: "Encuentra parejas. Después, desliza una pieza vecina al hueco para reconstruir la imagen. Ordena los números del 1 al 8 y deja el hueco abajo a la derecha.",
     },
   },
   en: {
     hubTitle: 'Games zone',
     coins: 'coins',
-    coinRate: 'Every 10 points = 1 coin',
+    coinRate: 'Earn 1 coin per 100 points when you finish. Up to 12 per round and 60 daily across all games. Resets at midnight in Colombia.',
     tabGames: 'Games',
     tabShop: 'Shop',
     play: 'Play',
@@ -144,7 +132,6 @@ const DICTS: Record<Lang, Dict> = {
     exit: 'Exit',
     record: 'Best',
     points: 'Points',
-    level: 'Level',
     pieces: 'pieces',
     finish: 'Cash out & exit',
     over: 'The jar is full',
@@ -166,18 +153,18 @@ const DICTS: Record<Lang, Dict> = {
     noCoins: 'Not enough coins: play more!',
     veryGood: 'Well done!',
     playAgain: 'Play again',
-    games: { bolitas: 'Bubbles', dulces: 'Sweets', piezas: 'Match pieces', cruzada: 'Criss-cross' },
-    instructions: {
-      bolitas: 'Drop cute bubbles: two alike merge into a bigger one. If they cross the dashed line, it is over. Endless points.',
-      dulces: 'Swap two neighboring sweets to line up 3 or more alike. Matches of 4 create magic tiles: stripes that clear rows and columns, bombs and surprises. Chains multiply your points. It never ends.',
+    games:  {luces:"Fireflies",eco:"Polar Echo",miel:"Pottery Studio", bolitas:"Color Tide", dulces:"Jewel Workshop", piezas: 'Match pieces', cruzada: 'Criss-cross' },
+    instructions:  {luces:"Light them all within the move limit. Tapping toggles that light and its four direct neighbors. ↶ undoes a move and ⟳ resets.",eco:"Watch the numbers. At ← repeat them in reverse order. You have three lives.",miel:"Tap uncovered pieces. Three matching pieces leave the tray. Clear all layers before the seven slots fill. ↶ returns the last item.",
+      bolitas:"Aim and release to join three bubbles. Bounce off walls. ↓ counts misses until the ceiling drops. Clear the board before the line.",
+      dulces:"Swap neighbors to line up three gems. Four create powers. Collect the requested gems before the counter runs out for a bonus.",
       cruzada: 'Tap a piece and its row and column get crossed: every alike piece inside the cross goes away. Consecutive crosses multiply the points. Endless.',
-      piezas: 'Flip the pieces and match the equal pairs. Each level is bigger and scores more. Endless levels.',
+      piezas: "Find pairs. After that, slide tiles into the gap to restore the image in order from 1 to 8.",
     },
   },
   pt: {
     hubTitle: 'Zona de jogos',
     coins: 'moedas',
-    coinRate: 'Cada 10 pontos = 1 moeda',
+    coinRate: 'Ganhe 1 moeda por 100 pontos ao terminar. Até 12 por partida e 60 por dia no total. Reinicia à meia-noite na Colômbia.',
     tabGames: 'Jogos',
     tabShop: 'Loja',
     play: 'Jogar',
@@ -185,7 +172,6 @@ const DICTS: Record<Lang, Dict> = {
     exit: 'Sair',
     record: 'Recorde',
     points: 'Pontos',
-    level: 'Nível',
     pieces: 'peças',
     finish: 'Trocar e sair',
     over: 'Encheu de bolinhas',
@@ -207,18 +193,18 @@ const DICTS: Record<Lang, Dict> = {
     noCoins: 'Faltam moedas: jogue mais!',
     veryGood: 'Muito bem!',
     playAgain: 'Jogar de novo',
-    games: { bolitas: 'Bolinhas', dulces: 'Doces', piezas: 'Unir peças', cruzada: 'Cruzada' },
-    instructions: {
-      bolitas: 'Solte bolinhas fofas: duas iguais se juntam e viram uma maior. Se passarem da linha pontilhada, acabou. Pontos infinitos.',
-      dulces: 'Troque dois doces vizinhos para alinhar 3 ou mais iguais. Uniões de 4 criam peças mágicas: listras que apagam filas e colunas, bombas e surpresas. As cadeias multiplicam os pontos. Nunca acaba.',
+    games:  {luces:"Vagalumes",eco:"Eco polar",miel:"Ateliê de cerâmica", bolitas:"Maré de cores", dulces:"Oficina de joias", piezas: 'Unir peças', cruzada: 'Cruzada' },
+    instructions:  {luces:"Acenda todas as luzes no limite de jogadas. Cada toque inverte a luz e as quatro vizinhas diretas. ↶ desfaz e ⟳ reinicia.",eco:"Observe os números. Quando surgir ← repita na ordem inversa. Você tem três vidas.",miel:"Toque nas peças livres e faça trios. Esvazie as camadas antes de ocupar os sete espaços. ↶ devolve a última peça.",
+      bolitas:"Mire e solte para unir três bolhas. Use as paredes. ↓ conta os erros até o teto descer. Limpe antes da linha.",
+      dulces:"Troque vizinhas para alinhar três gemas. Quatro criam poderes. Complete o pedido antes do contador zerar para ganhar bônus.",
       cruzada: 'Toque uma bolinha e a fileira e a coluna dela se cruzam: todas as iguais dentro da cruz vão embora. Cruzas seguidos multiplicam os pontos. Infinito.',
-      piezas: 'Vire as peças e una os pares iguais. Cada nível é maior e dá mais pontos. Níveis infinitos.',
+      piezas: "Encontre pares. Depois, deslize peças para o espaço vazio em ordem de 1 a 8.",
     },
   },
   fr: {
     hubTitle: 'Zone de jeux',
     coins: 'pièces',
-    coinRate: '10 points = 1 pièce',
+    coinRate: '100 points donnent 1 pièce en fin de partie. Maximum 12 par partie et 60 par jour au total. Remise à zéro à minuit en Colombie.',
     tabGames: 'Jeux',
     tabShop: 'Boutique',
     play: 'Jouer',
@@ -226,16 +212,15 @@ const DICTS: Record<Lang, Dict> = {
     exit: 'Sortir',
     record: 'Record',
     points: 'Points',
-    level: 'Niveau',
     pieces: 'pièces',
     finish: 'Encaisser et sortir',
     over: 'Le pot est plein',
     combo: 'Combo',
     wave: 'Chaîne',
-    potHammer: 'Maillet', potHammerH: 'Touche un bonbon pour le retirer',
-    potArrows: 'Échange', potArrowsH: 'Touche deux bonbons pour les échanger',
-    potBrush: 'Pinceau', potBrushH: 'Touche le bonbon à changer puis le bonbon modèle',
-    potPlus5: 'Pluie +5', potPlus5H: '5 bonbons deviennent magiques',
+    potHammer: 'Maillet', potHammerH: 'Touche une gemme pour le retirer',
+    potArrows: 'Échange', potArrowsH: 'Touche deux gemmes pour les échanger',
+    potBrush: 'Pinceau', potBrushH: 'Touche la gemme à changer puis la gemme modèle',
+    potPlus5: 'Pluie +5', potPlus5H: '5 pièces deviennent magiques',
     potShuffle: 'Mélanger', potShuffleH: 'Mélange tout le plateau',
     potBomb: 'Bombe', potBombH: 'Touche où la bombe explose',
     stuckTitle: 'Plus de coups !',
@@ -248,18 +233,18 @@ const DICTS: Record<Lang, Dict> = {
     noCoins: 'Pas assez de pièces : joue plus !',
     veryGood: 'Bravo !',
     playAgain: 'Rejouer',
-    games: { bolitas: 'Bulles', dulces: 'Bonbons', piezas: 'Relier pièces', cruzada: 'Croisée' },
-    instructions: {
-      bolitas: 'Lâche des bulles mignonnes : deux identiques fusionnent en une plus grande. Si elles dépassent la ligne pointillée, c’est fini. Points illimités.',
-      dulces: 'Échange deux bonbons voisins pour aligner 3 identiques ou plus. Les séries de 4 créent des bonbons magiques : rayés qui effacent rangées et colonnes, bombes et surprises. Les chaînes multiplient les points. Ça ne finit jamais.',
+    games:  {luces:"Lucioles",eco:"Écho polaire",miel:"Atelier de poterie", bolitas:"Marée colorée", dulces:"Atelier de bijoux", piezas: 'Relier pièces', cruzada: 'Croisée' },
+    instructions:  {luces:"Allume toutes les lucioles en un nombre limité de coups. Chaque touche inverse la case et ses quatre voisines directes. ↶ annule et ⟳ recommence.",eco:"Observe les chiffres. Au signal ← répète la suite en sens inverse. Tu as trois vies.",miel:"Touche les pièces libres. Les trios disparaissent. Vide les couches avant de remplir les sept places. ↶ annule le dernier choix.",
+      bolitas:"Vise et relâche pour réunir trois bulles. Utilise les murs. ↓ indique les ratés avant la descente du plafond. Évite la ligne.",
+      dulces:"Aligne trois gemmes voisines. Quatre créent un pouvoir. Termine la commande avant la fin du compteur pour un bonus.",
       cruzada: 'Touche une bulle : sa ligne et sa colonne se croisent et toutes les identiques de la croix disparaissent. Les croix consécutives multiplient les points. Infini.',
-      piezas: 'Retourne les pièces et associe les paires identiques. Chaque niveau est plus grand et rapporte plus. Niveaux illimités.',
+      piezas: "Trouve les paires. Ensuite, glisse les pièces vers la case vide dans l’ordre de 1 à 8.",
     },
   },
   it: {
     hubTitle: 'Zona giochi',
     coins: 'monete',
-    coinRate: 'Ogni 10 punti = 1 moneta',
+    coinRate: '100 punti valgono 1 moneta a fine partita. Massimo 12 a partita e 60 al giorno in totale. Riparte a mezzanotte in Colombia.',
     tabGames: 'Giochi',
     tabShop: 'Negozio',
     play: 'Gioca',
@@ -267,16 +252,15 @@ const DICTS: Record<Lang, Dict> = {
     exit: 'Esci',
     record: 'Record',
     points: 'Punti',
-    level: 'Livello',
     pieces: 'pezzi',
     finish: 'Incassa ed esci',
     over: 'Il barattolo è pieno',
     combo: 'Combo',
     wave: 'Catena',
-    potHammer: 'Martello', potHammerH: 'Tocca un dolcetto per toglierlo',
-    potArrows: 'Scambia', potArrowsH: 'Tocca due dolcetti per scambiarli',
-    potBrush: 'Pennello', potBrushH: 'Tocca il dolcetto da cambiare poi il dolcetto modello',
-    potPlus5: 'Pioggia +5', potPlus5H: '5 dolcetti diventano magici',
+    potHammer: 'Martello', potHammerH: 'Tocca una gemma per toglierla',
+    potArrows: 'Scambia', potArrowsH: 'Tocca due gemme per scambiarle',
+    potBrush: 'Pennello', potBrushH: 'Tocca la gemma da cambiare poi la gemma modello',
+    potPlus5: 'Pioggia +5', potPlus5H: '5 pezzi diventano magici',
     potShuffle: 'Mescolare', potShuffleH: 'Rimescola tutto il tabellone',
     potBomb: 'Bomba', potBombH: 'Tocca dove la bomba esplode',
     stuckTitle: 'Nessuna mossa!',
@@ -289,18 +273,18 @@ const DICTS: Record<Lang, Dict> = {
     noCoins: 'Mancano monete: gioca di più!',
     veryGood: 'Che bene!',
     playAgain: 'Gioca ancora',
-    games: { bolitas: 'Biglie', dulces: 'Dolcetti', piezas: 'Unire pezzi', cruzada: 'Croce' },
-    instructions: {
-      bolitas: 'Lascia cadere biglie dolci: due uguali si fondono in una più grande. Se superano la linea tratteggiata è finita. Punti infiniti.',
-      dulces: 'Scambia due dolcetti vicini per allinearne 3 o più uguali. Le serie da 4 creano dolcetti magici: strisce che cancellano righe e colonne, bombe e sorprese. Le catene moltiplicano i punti. Non finisce mai.',
+    games:  {luces:"Lucciole",eco:"Eco polare",miel:"Ceramiche", bolitas:"Marea di colori", dulces:"Laboratorio di gioielli", piezas: 'Unire pezzi', cruzada: 'Croce' },
+    instructions:  {luces:"Accendi tutte le luci entro il limite di mosse. Ogni tocco inverte la luce e le quattro vicine dirette. ↶ annulla e ⟳ ricomincia.",eco:"Osserva i numeri. Quando appare ← ripetili in ordine inverso. Hai tre vite.",miel:"Tocca i pezzi liberi. Tre uguali spariscono. Svuota gli strati prima di riempire i sette posti. ↶ restituisce il pezzo.",
+      bolitas:"Mira e rilascia per unire tre bolle. Usa i muri. ↓ conta gli errori prima che il soffitto scenda. Evita la linea.",
+      dulces:"Allinea tre gemme vicine. Quattro creano poteri. Completa la richiesta prima della fine del conto per un bonus.",
       cruzada: 'Tocca una biglia: la sua riga e la sua colonna si incrociano e tutte le uguali della croce spariscono. Le croci di fila moltiplicano i punti. Infinito.',
-      piezas: 'Gira le tessere e abbina le coppie uguali. Ogni livello è più grande e dà più punti. Livelli infiniti.',
+      piezas: "Trova le coppie. Poi fai scorrere i pezzi nello spazio vuoto da 1 a 8.",
     },
   },
   de: {
     hubTitle: 'Spielezone',
     coins: 'Münzen',
-    coinRate: '10 Punkte = 1 Münze',
+    coinRate: 'Je 100 Punkte gibt es am Ende 1 Münze. Bis zu 12 pro Runde und insgesamt 60 pro Tag. Neustart um Mitternacht in Kolumbien.',
     tabGames: 'Spiele',
     tabShop: 'Shop',
     play: 'Spielen',
@@ -308,7 +292,6 @@ const DICTS: Record<Lang, Dict> = {
     exit: 'Beenden',
     record: 'Rekord',
     points: 'Punkte',
-    level: 'Level',
     pieces: 'Karten',
     finish: 'Abholen & raus',
     over: 'Der Glas ist voll',
@@ -330,12 +313,12 @@ const DICTS: Record<Lang, Dict> = {
     noCoins: 'Zu wenig Münzen: spiel mehr!',
     veryGood: 'Super!',
     playAgain: 'Nochmal spielen',
-    games: { bolitas: 'Kugeln', dulces: 'Süßes', piezas: 'Teile paaren', cruzada: 'Kreuz' },
-    instructions: {
-      bolitas: 'Lass süße Kugeln fallen: zwei gleiche verschmelzen zu einer größeren. Über der gestrichelten Linie ist vorbei. Endlos Punkte.',
-      dulces: 'Tausche zwei benachbarte Süßigkeiten, um 3 oder mehr gleiche zu reihen. Reihen aus 4 erzeugen magische Teilchen: Streifen löschen Reihen und Spalten, Bomben und Überraschungen. Ketten vervielfachen die Punkte. Es endet nie.',
+    games:  {luces:"Glühwürmchen",eco:"Polarecho",miel:"Keramikstudio", bolitas:"Farbenflut", dulces:"Juwelierwerkstatt", piezas: 'Teile paaren', cruzada: 'Kreuz' },
+    instructions:  {luces:"Schalte alle Lichter in den verfügbaren Zügen ein. Tippen schaltet auch die vier direkten Nachbarn um. ↶ macht rückgängig und ⟳ startet neu.",eco:"Beobachte die Zahlen. Bei ← tippe sie in umgekehrter Reihenfolge an. Du hast drei Leben.",miel:"Tippe freie Teile an. Dreiergruppen verschwinden. Räume alle Ebenen vor dem siebten Platz ab. ↶ legt das letzte Teil zurück.",
+      bolitas:"Ziele und lass los. Verbinde drei Blasen. Nutze die Wände. ↓ zeigt Fehlwürfe bis zur Absenkung. Vermeide die Linie.",
+      dulces:"Tausche Nachbarn für drei gleiche Edelsteine. Vier geben Kräfte. Erfülle den Auftrag vor Ablauf des Zählers für einen Bonus.",
       cruzada: 'Tippe auf eine Kugel: Ihre Reihe und Spalte kreuzen sich, alle gleichen innerhalb des Kreuzes fliegen weg. Folgende Kreuze vervielfachen die Punkte. Endlos.',
-      piezas: 'Drehe die Karten und finde die gleichen Paare. Jedes Level ist größer und gibt mehr Punkte. Endlose Level.',
+      piezas: "Finde Paare. Danach schiebe die Teile von 1 bis 8 in die richtige Reihenfolge.",
     },
   },
 }
@@ -343,132 +326,6 @@ const DICTS: Record<Lang, Dict> = {
 /* ═══════════════ 2. ARTE TIerno (sin emojis) ═══════════════
    Formas pastel dibujadas en SVG. Cada dulce/figura tiene SU forma, así
    también funcionan para daltónicos. */
-
-export interface CuteDef {
-  id: string
-  c1: string // color principal
-  c2: string // color secundario (sombra/detalle)
-}
-
-/* El surtido de figuras: mismas 12 para todos los usos */
-const CUTE: CuteDef[] = [
-  { id: 'heart', c1: '#ff6b9d', c2: '#e13a78' }, // 0 corazón
-  { id: 'star', c1: '#ffc94d', c2: '#f0a52e' }, // 1 estrella
-  { id: 'cloud', c1: '#7cc0ff', c2: '#4d95e8' }, // 2 nube
-  { id: 'flower', c1: '#b98cff', c2: '#9257e8' }, // 3 flor
-  { id: 'candy', c1: '#5fd9a7', c2: '#35b97f' }, // 4 caramelo
-  { id: 'moon', c1: '#ffb26b', c2: '#ef8a3c' }, // 5 luna
-  { id: 'bear', c1: '#d3a06c', c2: '#a97743' }, // 6 osito
-  { id: 'strawberry', c1: '#ff8a8a', c2: '#e85252' }, // 7 fresa
-  { id: 'rainbow', c1: '#8fd8ff', c2: '#ffb0d8' }, // 8 arcoíris
-  { id: 'leaf', c1: '#8fd694', c2: '#5aad63' }, // 9 hoja
-  { id: 'bubble', c1: '#a8e4ff', c2: '#6fc2f0' }, // 10 burbuja
-  { id: 'sun', c1: '#ffe082', c2: '#ffc042' }, // 11 sol
-]
-
-/* Dibuja una figura tierna en SVG. Todas caben en un viewBox 0 0 40 40 */
-function CuteSvg({ s, size = 30 }: { s: number; size?: number }) {
-  const d = CUTE[((s % CUTE.length) + CUTE.length) % CUTE.length]
-  const { id, c1, c2 } = d
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-      {id === 'heart' && (
-        <path
-          d="M20 34C10 27 4 20.5 4 13.6 4 8.6 8 5 12.6 5c3 0 5.7 1.6 7.4 4.3C21.7 6.6 24.4 5 27.4 5 32 5 36 8.6 36 13.6 36 20.5 30 27 20 34z"
-          fill={c1}
-        />
-      )}
-      {id === 'star' && (
-        <path d="M20 3l4.9 10.4L36 15l-8 7.7 2 11L20 28.3 10 33.7l2-11L4 15l11.1-1.6z" fill={c1} />
-      )}
-      {id === 'cloud' && (
-        <g fill={c1}>
-          <circle cx="13" cy="22" r="8" />
-          <circle cx="22" cy="17" r="9.5" />
-          <circle cx="29" cy="23" r="7" />
-          <rect x="10" y="21" width="21" height="9" rx="4.5" />
-        </g>
-      )}
-      {id === 'flower' && (
-        <g>
-          {[0, 72, 144, 216, 288].map(a => (
-            <ellipse key={a} cx="20" cy="11.5" rx="5.4" ry="7.2" fill={c1} transform={`rotate(${a} 20 20)`} />
-          ))}
-          <circle cx="20" cy="20" r="5.6" fill={c2} />
-        </g>
-      )}
-      {id === 'candy' && (
-        <g>
-          <path d="M6 20l-4-6 7 1 1-6 4 5z" fill={c2} transform="translate(0 6)" />
-          <path d="M34 20l4-6-7 1-1-6-4 5z" fill={c2} transform="translate(0 6)" />
-          <circle cx="20" cy="20" r="9.5" fill={c1} />
-          <path d="M14 16.5c1.8-2.6 4-3.6 6-3.4" stroke="#fff" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.8" />
-        </g>
-      )}
-      {id === 'moon' && (
-        <path d="M27 4a16 16 0 1 0 9 26.6A18 18 0 0 1 27 4z" fill={c1} />
-      )}
-      {id === 'bear' && (
-        <g>
-          <circle cx="10" cy="10" r="5.5" fill={c2} />
-          <circle cx="30" cy="10" r="5.5" fill={c2} />
-          <circle cx="20" cy="21" r="13.5" fill={c1} />
-          <circle cx="20" cy="25.5" r="6" fill="#f7e3cd" />
-          <circle cx="15.5" cy="18" r="1.7" fill="#3c2a1e" />
-          <circle cx="24.5" cy="18" r="1.7" fill="#3c2a1e" />
-          <circle cx="20" cy="23.6" r="2" fill="#3c2a1e" />
-          <path d="M20 25.5v2.2" stroke="#3c2a1e" strokeWidth="1.4" strokeLinecap="round" />
-        </g>
-      )}
-      {id === 'strawberry' && (
-        <g>
-          <path d="M20 36C11 30 7 24 7 18.5 7 12 12 8.5 20 8.5S33 12 33 18.5C33 24 29 30 20 36z" fill={c1} />
-          <path d="M13 8.5L20 4l7 4.5c-2 2-4.5 3-7 3s-5-1-7-3z" fill={c2} />
-          <circle cx="15" cy="19" r="1.3" fill="#fff3d6" />
-          <circle cx="21" cy="22" r="1.3" fill="#fff3d6" />
-          <circle cx="25" cy="17" r="1.3" fill="#fff3d6" />
-          <circle cx="17" cy="26" r="1.3" fill="#fff3d6" />
-        </g>
-      )}
-      {id === 'rainbow' && (
-        <g fill="none" strokeLinecap="round">
-          <path d="M6 31a14 14 0 0 1 28 0" stroke={c1} strokeWidth="4.6" />
-          <path d="M12 31a8 8 0 0 1 16 0" stroke={c2} strokeWidth="4.6" />
-          <path d="M4 33h32" stroke="#fff" strokeWidth="3" opacity="0.85" />
-        </g>
-      )}
-      {id === 'leaf' && (
-        <g>
-          <path d="M30 7C15 9 8 17 8 27c0 4 2 7 2 7s12-1 18-9c4.5-6 2-18 2-18z" fill={c1} />
-          <path d="M10 32C15 24 22 16 29 9" stroke={c2} strokeWidth="2" strokeLinecap="round" fill="none" />
-        </g>
-      )}
-      {id === 'bubble' && (
-        <g>
-          <circle cx="20" cy="20" r="14" fill={c1} opacity="0.85" />
-          <circle cx="20" cy="20" r="14" fill="none" stroke={c2} strokeWidth="2" />
-          <circle cx="14.5" cy="14" r="4" fill="#fff" opacity="0.75" />
-        </g>
-      )}
-      {id === 'sun' && (
-        <g>
-          {Array.from({ length: 8 }, (_, i) => (
-            <rect key={i} x="18.6" y="1.5" width="2.8" height="6.4" rx="1.4" fill={c2} transform={`rotate(${i * 45} 20 20)`} />
-          ))}
-          <circle cx="20" cy="20" r="10.5" fill={c1} />
-        </g>
-      )}
-      {/* Carita común: ojos + rubor */}
-      <circle cx="15" cy="21.5" r="1.7" fill="#4a2a35" />
-      <circle cx="25" cy="21.5" r="1.7" fill="#4a2a35" />
-      <circle cx="12.2" cy="25" r="2.1" fill="#fff" opacity="0.35" />
-      <circle cx="27.8" cy="25" r="2.1" fill="#fff" opacity="0.35" />
-      <path d="M17.5 26q2.5 2.4 5 0" stroke="#4a2a35" strokeWidth="1.6" strokeLinecap="round" fill="none" />
-    </svg>
-  )
-}
-
-/* ═══════════════ 3. ICONOS DEL HUB ═══════════════ */
 
 function CoinIcon({ size }: { size: number }) {
   return (
@@ -487,58 +344,6 @@ function CrownIcon({ size }: { size: number }) {
     </svg>
   )
 }
-
-/* Mini icono de cada juego para su tarjeta */
-function GameArtIcon({ game }: { game: GameId }) {
-  if (game === 'bolitas') {
-    return (
-      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="14" cy="24" r="9" fill="#ff6b9d" />
-        <circle cx="27" cy="27" r="6.5" fill="#ffc94d" />
-        <circle cx="25" cy="11" r="5" fill="#7cc0ff" />
-        <circle cx="11" cy="20.5" r="1.8" fill="#fff" opacity="0.85" />
-        <circle cx="25" cy="8.8" r="1.3" fill="#fff" opacity="0.85" />
-      </svg>
-    )
-  }
-  if (game === 'cruzada') {
-    return (
-      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="8" r="6" fill="#ff6b9d" />
-        <circle cx="8" cy="20" r="6" fill="#7cc0ff" />
-        <circle cx="32" cy="20" r="6" fill="#5fd9a7" />
-        <circle cx="20" cy="32" r="6" fill="#b98cff" />
-        <circle cx="20" cy="20" r="6.5" fill="#ffc94d" stroke="#e8a52e" strokeWidth="1.2" />
-        <circle cx="18" cy="18" r="1.6" fill="#fff" opacity="0.85" />
-      </svg>
-    )
-  }
-  if (game === 'dulces') {
-    return (
-      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-        <g transform="translate(1.2 1.2)">
-          <rect x="1" y="1" width="10.5" height="10.5" rx="3.4" fill="#ff6b9d" />
-          <rect x="14.6" y="1" width="10.5" height="10.5" rx="3.4" fill="#ffc94d" />
-          <rect x="28.2" y="1" width="10.5" height="10.5" rx="3.4" fill="#5fd9a7" />
-          <rect x="1" y="14.6" width="10.5" height="10.5" rx="3.4" fill="#7cc0ff" />
-          <rect x="14.6" y="14.6" width="10.5" height="10.5" rx="3.4" fill="#b98cff" />
-          <rect x="28.2" y="14.6" width="10.5" height="10.5" rx="3.4" fill="#ff6b9d" />
-          <rect x="1" y="28.2" width="10.5" height="10.5" rx="3.4" fill="#ffb26b" />
-          <rect x="14.6" y="28.2" width="10.5" height="10.5" rx="3.4" fill="#5fd9a7" />
-          <rect x="28.2" y="28.2" width="10.5" height="10.5" rx="3.4" fill="#7cc0ff" />
-        </g>
-      </svg>
-    )
-  }
-  return (
-    <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-      <path d="M6 8h9v5a4 4 0 0 0 4 4 4 4 0 0 0 4-4V8h9v9h-5a4 4 0 0 0-4 4 4 4 0 0 0 4 4h5v9h-9v-5a4 4 0 0 0-4-4 4 4 0 0 0-4 4v5H6v-9h5a4 4 0 0 0 4-4 4 4 0 0 0-4-4H6z" fill="#b98cff" stroke="#9257e8" strokeWidth="1.4" />
-      <circle cx="20" cy="20" r="3" fill="#fff" opacity="0.6" />
-    </svg>
-  )
-}
-
-/* ═══════════════ 4. ESTILOS ═══════════════ */
 
 const GM_CSS = `
 .gm-root{width:100%;max-width:560px;margin:0 auto;padding:14px 14px calc(16px + env(safe-area-inset-bottom));color:#fff;font-family:var(--font-body,system-ui),-apple-system,sans-serif;}
@@ -586,13 +391,12 @@ const GM_CSS = `
 .gm-chip b{font-size:14.5px;color:var(--gold,#ffd166);}
 .gm-stage{position:relative;width:100%;border-radius:18px;background:rgba(22,10,30,0.72);border:1px solid rgba(255,135,176,0.35);overflow:hidden;}
 .gm-canvas{display:block;width:100%;touch-action:none;cursor:crosshair;}
-.gm-drop-hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:11.5px;opacity:0.55;pointer-events:none;}
 .gm-board{position:relative;width:100%;max-width:440px;margin:0 auto;border-radius:18px;background:rgba(22,10,30,0.72);border:1px solid rgba(255,135,176,0.35);overflow:hidden;touch-action:none;}
 .gm-tile{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;transition:transform .16s ease;will-change:transform;}
 .gm-tile-sel{animation:gm-sel .5s ease-in-out infinite alternate;}
-@keyframes gm-sel{from{transform:scale(1)}to{transform:scale(1.12)}}
+@keyframes gm-sel{from{scale:1}to{scale:1.08}}
 .gm-tile-pop{animation:gm-pop .18s ease forwards;}
-@keyframes gm-pop{to{transform:scale(0);opacity:0}}
+@keyframes gm-pop{to{scale:0;opacity:0}}
 .gm-flash{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-cursive,cursive);font-size:30px;color:var(--gold,#ffd166);background:rgba(22,10,30,0.45);border-radius:18px;animation:gm-flashin .5s ease;z-index:5;pointer-events:none;}
 @keyframes gm-flashin{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
 .gm-shake-once{animation:gm-shake .32s ease;}
@@ -617,7 +421,7 @@ function loadBests(): Partial<Record<GameId, number>> {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const out: Partial<Record<GameId, number>> = {}
-    for (const g of ['bolitas', 'dulces', 'piezas'] as GameId[]) {
+    for (const g of order) {
       const v = (parsed as Record<string, unknown>)[g]
       if (typeof v === 'number' && Number.isFinite(v)) out[g] = v
     }
@@ -640,321 +444,6 @@ function saveBest(game: GameId, score: number): Partial<Record<GameId, number>> 
   return next
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   5. BOLITAS — física de bolitas que se unen (canvas)
-   Espacio lógico 420×560: todo se dibuja escalado al ancho real del móvil.
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-/* Radio de cada bolita (11 tamaños) */
-const B_RADII = [15, 21, 28, 36, 45, 56, 68, 82, 97, 113, 130]
-/* Puntos que da crear una bolita de cada tamaño */
-const B_PTS = [4, 8, 14, 22, 32, 44, 58, 74, 92, 112, 160]
-/* Colores pastel de cada tamaño */
-const B_COLORS: [string, string][] = [
-  ['#ff8fb3', '#e8548b'], ['#ffc94d', '#f0a52e'], ['#7cc0ff', '#4d95e8'],
-  ['#b98cff', '#9257e8'], ['#5fd9a7', '#35b97f'], ['#ffb26b', '#ef8a3c'],
-  ['#f7a8b8', '#e07a95'], ['#a8e4ff', '#6fc2f0'], ['#ffe082', '#ffc042'],
-  ['#c4f0a8', '#8fce6b'], ['#ffd1dc', '#ff9ebb'],
-]
-const B_W = 420
-const B_H = 560
-const B_LINE = 78 // línea de peligro
-const B_G = 1500 // gravedad lógica (px/s²)
-const B_SPAWN_TIERS = 4 // las que caen son de los 4 tamaños más pequeños
-
-interface Ball {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  tier: number
-}
-
-function BolitasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; onScore: (s: number) => void }) {
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const balls = useRef<Ball[]>([])
-  const aimX = useRef(B_W / 2)
-  const current = useRef(0) // tier de la bolita lista
-  const nextT = useRef(0)
-  const cooldown = useRef(0)
-  const dangerT = useRef(0)
-  const scoreRef = useRef(0)
-  const overRef = useRef(false)
-  const [score, setScore] = useState(0)
-  const [over, setOver] = useState(false)
-  const level = Math.floor(score / 400) + 1
-
-  const spawnTier = () => Math.floor(Math.random() * B_SPAWN_TIERS)
-
-  /* Dibujo de una bolita con carita */
-  const drawBall = useCallback((ctx: CanvasRenderingContext2D, x: number, y: number, r: number, tier: number) => {
-    const [c1, c2] = B_COLORS[tier % B_COLORS.length]
-    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.15, x, y, r)
-    g.addColorStop(0, '#ffffff')
-    g.addColorStop(0.25, c1)
-    g.addColorStop(1, c2)
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fillStyle = g
-    ctx.fill()
-    /* carita (solo si la bolita es lo bastante grande) */
-    if (r >= 13) {
-      const er = Math.max(1.6, r * 0.11)
-      ctx.fillStyle = '#4a2a35'
-      ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.12, er, 0, Math.PI * 2); ctx.fill()
-      ctx.beginPath(); ctx.arc(x + r * 0.3, y - r * 0.12, er, 0, Math.PI * 2); ctx.fill()
-      ctx.strokeStyle = '#4a2a35'
-      ctx.lineWidth = Math.max(1.4, r * 0.09)
-      ctx.beginPath()
-      ctx.arc(x, y + r * 0.12, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI)
-      ctx.stroke()
-      ctx.fillStyle = 'rgba(255,255,255,0.4)'
-      ctx.beginPath(); ctx.arc(x - r * 0.5, y + r * 0.22, r * 0.14, 0, Math.PI * 2); ctx.fill()
-      ctx.beginPath(); ctx.arc(x + r * 0.5, y + r * 0.22, r * 0.14, 0, Math.PI * 2); ctx.fill()
-    }
-  }, [])
-
-  useEffect(() => {
-    current.current = spawnTier()
-    nextT.current = spawnTier()
-    let raf = 0
-    let last = performance.now()
-    let w = 0
-    let dpr = 1
-    const canvas = canvasRef.current
-    const wrap = wrapRef.current
-    if (!canvas || !wrap) return
-
-    const resize = () => {
-      /* Que el frasco quepa ENTERO en la pantalla: se limita también por la
-         altura disponible (HUD + botones ocupan espacio arriba y abajo) */
-      const availW = wrap.clientWidth
-      const maxH = Math.max(300, window.innerHeight - 270)
-      const byH = maxH * (B_W / B_H)
-      w = Math.max(200, Math.min(availW, byH))
-      dpr = Math.min(2, window.devicePixelRatio || 1)
-      canvas.width = Math.round(w * dpr)
-      canvas.height = Math.round(w * (B_H / B_W) * dpr)
-      canvas.style.width = `${w}px`
-      canvas.style.height = `${w * (B_H / B_W)}px`
-      canvas.style.margin = '0 auto'
-    }
-    resize()
-    const ro = new ResizeObserver(resize)
-    ro.observe(wrap)
-
-    const ctx = canvas.getContext('2d')
-
-    const finish = () => {
-      if (overRef.current) return
-      overRef.current = true
-      setOver(true)
-      onScore(scoreRef.current)
-    }
-
-    const gameOver = () => finish()
-
-    const step = (dt: number) => {
-      const bs = balls.current
-      for (const b of bs) {
-        b.vy += B_G * dt
-        b.x += b.vx * dt
-        b.y += b.vy * dt
-        const r = B_RADII[b.tier]
-        if (b.x - r < 0) { b.x = r; b.vx = Math.abs(b.vx) * 0.3 }
-        if (b.x + r > B_W) { b.x = B_W - r; b.vx = -Math.abs(b.vx) * 0.3 }
-        if (b.y + r > B_H) { b.y = B_H - r; b.vy = -Math.abs(b.vy) * 0.18; b.vx *= 0.94 }
-      }
-      /* colisiones: 3 pasadas cortas quedan estables y baratas */
-      for (let pass = 0; pass < 3; pass++) {
-        for (let i = 0; i < bs.length; i++) {
-          for (let j = i + 1; j < bs.length; j++) {
-            const a = bs[i]
-            const c = bs[j]
-            const dx = c.x - a.x
-            const dy = c.y - a.y
-            const min = B_RADII[a.tier] + B_RADII[c.tier]
-            const d2 = dx * dx + dy * dy
-            if (d2 >= min * min || d2 === 0) continue
-            const d = Math.sqrt(d2)
-            const nx = dx / d
-            const ny = dy / d
-            /* misma clase y ya asentadas -> SE UNEN. Las dos gigantes (última
-               clase) estallan juntas con bonus, como el juego clásico */
-            if (a.tier === c.tier && pass === 0) {
-              if (a.tier >= 10) {
-                bs.splice(j, 1)
-                bs.splice(i, 1)
-                scoreRef.current += 300
-                setScore(scoreRef.current)
-                onScore(scoreRef.current)
-                break
-              }
-              const big: Ball = {
-                x: (a.x + c.x) / 2,
-                y: (a.y + c.y) / 2,
-                vx: (a.vx + c.vx) / 2,
-                vy: (a.vy + c.vy) / 2,
-                tier: a.tier + 1,
-              }
-              bs.splice(j, 1)
-              bs.splice(i, 1, big)
-              scoreRef.current += B_PTS[big.tier]
-              setScore(scoreRef.current)
-              onScore(scoreRef.current)
-              break
-            }
-            /* separar + empujón suave */
-            const overlap = min - d
-            const ma = B_RADII[a.tier] * B_RADII[a.tier]
-            const mc = B_RADII[c.tier] * B_RADII[c.tier]
-            const share = ma / (ma + mc)
-            a.x -= nx * overlap * (1 - share) * 0.9
-            a.y -= ny * overlap * (1 - share) * 0.9
-            c.x += nx * overlap * share * 0.9
-            c.y += ny * overlap * share * 0.9
-            const rvn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny
-            if (rvn < 0) {
-              const imp = -rvn * 0.35
-              a.vx -= nx * imp * (1 - share)
-              a.vy -= ny * imp * (1 - share)
-              c.vx += nx * imp * share
-              c.vy += ny * imp * share
-            }
-          }
-        }
-      }
-      /* línea de peligro: una bolita ASENTADA que ya no baja */
-      let danger = false
-      for (const b of bs) {
-        if (b.y - B_RADII[b.tier] < B_LINE && Math.abs(b.vy) < 25) danger = true
-      }
-      dangerT.current = danger ? dangerT.current + dt : Math.max(0, dangerT.current - dt * 1.5)
-      if (dangerT.current > 1.4) gameOver()
-    }
-
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick)
-      const dt = Math.min(0.05, (now - last) / 1000)
-      last = now
-      if (!overRef.current) {
-        cooldown.current = Math.max(0, cooldown.current - dt)
-        /* sub-pasos de 1/120 para física firme */
-        let left = dt
-        while (left > 0 && !overRef.current) {
-          const s = Math.min(1 / 120, left)
-          step(s)
-          left -= s
-        }
-      }
-      /* dibujar */
-      if (!ctx) return
-      const scale = (w / B_W) * dpr
-      ctx.setTransform(scale, 0, 0, scale, 0, 0)
-      ctx.clearRect(0, 0, B_W, B_H)
-      /* frasco de fondo */
-      const bg = ctx.createLinearGradient(0, 0, 0, B_H)
-      bg.addColorStop(0, 'rgba(255,255,255,0.05)')
-      bg.addColorStop(1, 'rgba(255,255,255,0.01)')
-      ctx.fillStyle = bg
-      ctx.fillRect(0, 0, B_W, B_H)
-      /* línea de peligro */
-      const heat = Math.min(1, dangerT.current / 1.4)
-      ctx.setLineDash([10, 8])
-      ctx.lineWidth = 2.5
-      ctx.strokeStyle = heat > 0.05 ? `rgba(255,90,120,${0.35 + heat * 0.6})` : 'rgba(255,255,255,0.28)'
-      ctx.beginPath()
-      ctx.moveTo(8, B_LINE)
-      ctx.lineTo(B_W - 8, B_LINE)
-      ctx.stroke()
-      ctx.setLineDash([])
-      /* bolita en espera (la que va a caer) */
-      if (!overRef.current) {
-        const r = B_RADII[current.current]
-        drawBall(ctx, aimX.current, 36, r, current.current)
-        ctx.strokeStyle = 'rgba(255,255,255,0.3)'
-        ctx.setLineDash([4, 6])
-        ctx.beginPath()
-        ctx.moveTo(aimX.current, 36 + r)
-        ctx.lineTo(aimX.current, B_H - 6)
-        ctx.stroke()
-        ctx.setLineDash([])
-      }
-      for (const b of balls.current) drawBall(ctx, b.x, b.y, B_RADII[b.tier], b.tier)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => {
-      cancelAnimationFrame(raf)
-      ro.disconnect()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  /* puntero: mover apunta, soltar deja caer */
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const toLogicalX = (clientX: number) => {
-      const rect = canvas.getBoundingClientRect()
-      return Math.min(B_W - 20, Math.max(20, ((clientX - rect.left) / rect.width) * B_W))
-    }
-    const down = (ev: PointerEvent) => {
-      ev.preventDefault()
-      aimX.current = toLogicalX(ev.clientX)
-    }
-    const move = (ev: PointerEvent) => {
-      if (ev.pressure > 0 || ev.pointerType === 'mouse') aimX.current = toLogicalX(ev.clientX)
-    }
-    const up = () => {
-      if (overRef.current || cooldown.current > 0) return
-      balls.current.push({ x: aimX.current, y: 36, vx: 0, vy: 60, tier: current.current })
-      cooldown.current = 0.5
-      current.current = nextT.current
-      nextT.current = spawnTier()
-    }
-    canvas.addEventListener('pointerdown', down)
-    canvas.addEventListener('pointermove', move)
-    canvas.addEventListener('pointerup', up)
-    canvas.addEventListener('pointercancel', up)
-    return () => {
-      canvas.removeEventListener('pointerdown', down)
-      canvas.removeEventListener('pointermove', move)
-      canvas.removeEventListener('pointerup', up)
-      canvas.removeEventListener('pointercancel', up)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  return (
-    <div className="gm-game">
-      <div className="gm-hud">
-        <span className="gm-chip">{t.points}: <b>{score}</b></span>
-        <span className="gm-chip">{t.level}: <b>{level}</b></span>
-        <button type="button" className="gm-ghost" onClick={() => { onScore(scoreRef.current); onFinish() }}>
-          {t.finish}
-        </button>
-      </div>
-      <div className="gm-stage" ref={wrapRef}>
-        <canvas ref={canvasRef} className="gm-canvas" />
-        {!over && <div className="gm-drop-hint">{t.instructions.bolitas.split('.')[0]}</div>}
-        {over && (
-          <div className="gm-over">
-            <span className="gm-over-t">{t.over}</span>
-            <button type="button" className="gm-btn" onClick={onFinish}>
-              {t.finish}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   6. DULCES — estilo candy: intercambiar, alinear 3+, cadenas infinitas
-   ═══════════════════════════════════════════════════════════════════════════ */
-
 const D_COLS = 8
 const D_ROWS = 8
 const D_SHAPES = 6 // corazones, estrellas, nubes, flores, caramelos, lunas
@@ -968,28 +457,6 @@ interface Tile {
 /* ═══════════════ 2b. ARTE DEL MATCH-3 (piezas ilustradas) ═══════════════
    Las 6 piezas dibujadas para el juego + los 6 poderes (al unir 4 o más) +
    los 6 potenciadores (ayudas que se compran con monedas). */
-
-const PIEZA_IMG = [
-  '/game/pieza-corazon.webp',
-  '/game/pieza-carta.webp',
-  '/game/pieza-flor.webp',
-  '/game/pieza-anillo.webp',
-  '/game/pieza-regalo.webp',
-  '/game/pieza-fresa.webp',
-]
-
-/* sp 1..6 (el índice es sp-1):
-   1 rayada horizontal → borra su fila · 2 rayada vertical → borra su columna
-   3 bomba chocolate → explota 3×3 · 4 anillo de luz → borra fila + columna
-   5 regalo dorado → explota 5×5 · 6 sobre de cristal → borra todas las de un tipo */
-const PODER_IMG = [
-  '/game/poder-rayada-h.webp',
-  '/game/poder-rayada-v.webp',
-  '/game/poder-bomba-choco.webp',
-  '/game/poder-anillo-luz.webp',
-  '/game/poder-regalo-dorado.webp',
-  '/game/poder-cristal.webp',
-]
 
 const POT_IMG = {
   martillo: '/game/pot-martillo.webp',
@@ -1008,7 +475,7 @@ let piezasPrecargadas = false
 function precargarPiezas() {
   if (piezasPrecargadas || typeof window === 'undefined') return
   piezasPrecargadas = true
-  for (const src of [...PIEZA_IMG, ...PODER_IMG, ...Object.values(POT_IMG)]) {
+  for (const src of ['/game/atelier.webp', ...Object.values(POT_IMG)]) {
     const im = new Image()
     im.src = src
   }
@@ -1031,7 +498,7 @@ const DULCES_CSS = `
 @media (prefers-reduced-motion:reduce){.gm-stuck{animation:none}}
 `
 
-function DulcesGame({
+function Workshop({
   t, onFinish, onScore, coins, onSpendCoins,
 }: {
   t: Dict
@@ -1046,6 +513,8 @@ function DulcesGame({
   const busyRef = useRef(false)
   const [score, setScore] = useState(0)
   const [wave, setWave] = useState(0)
+  const swipe = useRef<{x:number;y:number;pointer:number}|null>(null)
+  const skipClick = useRef(false)
   const [sel, setSel] = useState<number | null>(null)
   const [popping, setPopping] = useState<Set<number>>(new Set())
   const [flash, setFlash] = useState<string | null>(null)
@@ -1055,7 +524,22 @@ function DulcesGame({
   const [hint, setHint] = useState<string>('')
   const [stuck, setStuck] = useState(false)
   const [coinsMsg, setCoinsMsg] = useState(false)
-  const level = Math.floor(score / 1000) + 1
+  const [orderNumber,advance]=useState(1)
+  const orderRef=useRef({index:1,needed:5,moves:10})
+  const [seal,setSeal]=useState(0)
+  const {needed,moves}=orderRef.current
+  const job=(indices:Set<number>,b:(Tile|null)[])=>{
+    const order=orderRef.current
+    for(const i of indices)if(b[i]?.s===(order.index-1)%6)order.needed--
+    if(order.needed<=0){
+      const bonus=order.moves>=0?24:0
+      scoreRef.current+=bonus
+      setScore(scoreRef.current);onScore(scoreRef.current)
+      fx('dulces',5);setSeal(bonus+1);window.setTimeout(()=>setSeal(0),1150)
+      order.index++;order.needed=Math.min(12,5+Math.floor(scoreRef.current/100));order.moves=10
+      advance(order.index)
+    }
+  }
 
   useEffect(() => {
     precargarPiezas()
@@ -1175,7 +659,7 @@ function DulcesGame({
     if (!a || !d) return false
     b[i] = d
     b[j] = a
-    const ok = findMatches(b).size > 0
+    const ok = (a.sp>0 && d.sp>0) || findMatches(b).size > 0
     b[i] = a
     b[j] = d
     return ok
@@ -1212,9 +696,9 @@ function DulcesGame({
 
   /* Un paso de resolución: limpia matches, crea poderes, dispara efectos.
      Devuelve las casillas borradas (0 si no hubo). */
-  const pasoResuelve = (b: (Tile | null)[], prefIdx: number | null): number => {
+  const pasoResuelve = (b: (Tile | null)[], prefIdx: number | null): Set<number> => {
     const runs = findRuns(b)
-    if (runs.length === 0) return 0
+    if (runs.length === 0) return new Set<number>()
     const clear = new Set<number>()
     for (const run of runs) for (const i of run.cells) clear.add(i)
 
@@ -1265,23 +749,24 @@ function DulcesGame({
       }
     }
 
-    const gain = clear.size * 30 + activados.length * 80
+    const gain = clear.size * 4 + activados.length * 10
     scoreRef.current += gain
     setScore(scoreRef.current)
     onScore(scoreRef.current)
     setFlash(`+${gain}`)
-    setPopping(new Set(clear))
     /* las fichas que se convierten en poder NO se borran */
     for (const c of creaciones) {
       clear.delete(c.idx)
       const tile = b[c.idx]
       if (tile) tile.sp = c.sp
     }
-    return clear.size
+    job(clear,b)
+    setPopping(clear)
+    return clear
   }
 
   /* bono por cadena: premia las cascadas sin inflar el puntaje */
-  const bonoCadena = (w: number, mult: number): number => (w > 1 ? (mult - 1) * 25 : 0)
+  const bonoCadena = (w: number, mult: number): number => (w > 1 ? (mult - 1) * 4 : 0)
 
   const barajar = () => {
     const b = boardRef.current
@@ -1315,19 +800,20 @@ function DulcesGame({
       const b = boardRef.current
       const borrados = pasoResuelve(b, prefIdx)
       prefIdx = null
-      if (borrados === 0) break
+      if (!borrados.size) break
       w++
       const mult = Math.min(w, 5)
       scoreRef.current += bonoCadena(w, mult)
       setScore(scoreRef.current)
       onScore(scoreRef.current)
-      setWave(mult)
+      fx("dulces",mult);setWave(mult)
       await sleep(200)
+      for (const i of borrados) b[i] = null
       setPopping(new Set())
       applyGravity(boardRef.current)
       setVer(v => v + 1)
       await sleep(220)
-      if (w > 12) break
+      if (w > 20) { barajar(); break }
     }
     setWave(0)
     setFlash(null)
@@ -1361,13 +847,15 @@ function DulcesGame({
   /* activa un poder directamente sobre el tablero (potenciador bomba) */
   const explotar = async (idx: number, sp: number) => {
     const clear = new Set<number>([idx, ...poderCells(boardRef.current, idx, sp)])
-    const gain = clear.size * 30
+    const gain = clear.size * 4
     scoreRef.current += gain
     setScore(scoreRef.current)
     onScore(scoreRef.current)
-    setFlash(`+${gain}`)
+    fx("dulces",4);setFlash(`+${gain}`)
+    job(clear,boardRef.current)
     setPopping(clear)
     await sleep(200)
+    for(const i of clear) boardRef.current[i]=null
     setPopping(new Set())
     applyGravity(boardRef.current)
     setVer(v => v + 1)
@@ -1393,12 +881,10 @@ function DulcesGame({
       setPickA(null)
       return
     }
-    if (id !== 'mas5' && id !== 'arcoiris') {
-      const ok = await cobrar(id)
-      if (!ok) return
-    } else {
-      const ok = await cobrar(id)
-      if (!ok) return
+    setSel(null)
+    if (id === 'mas5' || id === 'arcoiris') {
+      busyRef.current=true
+      try { if (!await cobrar(id)) return } finally { busyRef.current=false }
     }
     setArmed(id)
     setPickA(null)
@@ -1437,14 +923,18 @@ function DulcesGame({
     )
   }
 
-  const tap = async (idx: number) => {
+  const tap = async (idx: number, from = sel) => {
     if (busyRef.current) return
     const b = boardRef.current
 
     /* modo potenciador armado */
     if (armed && armed !== 'mas5' && armed !== 'arcoiris') {
+      if(armed==='flechas'||armed==='brocha'){
+        if(pickA===null || pickA===idx){ setPickA(pickA===idx?null:idx); return }
+      }
       busyRef.current = true
       try {
+        if(!await cobrar(armed)) return
         if (armed === 'martillo') {
           b[idx] = null
           applyGravity(b)
@@ -1489,6 +979,7 @@ function DulcesGame({
           await resolverTodo(primer)
         }
       } finally {
+        setPickA(null)
         setArmed(null)
         setHint('')
         busyRef.current = false
@@ -1496,6 +987,7 @@ function DulcesGame({
       return
     }
 
+    const sel = from
     if (sel === null) {
       setSel(idx)
       return
@@ -1515,7 +1007,7 @@ function DulcesGame({
     const cristal = a.sp === 6 || d.sp === 6
     const doble = a.sp > 0 && d.sp > 0 && !cristal
 
-    if (!vecinas && !cristal) {
+    if (!vecinas) {
       setSel(idx)
       return
     }
@@ -1523,6 +1015,7 @@ function DulcesGame({
     /* intercambio */
     b[sel] = d
     b[idx] = a
+    if(cristal||doble||findMatches(b).size)orderRef.current.moves--
     const swapIdx = sel
     setSel(null)
     busyRef.current = true
@@ -1540,14 +1033,17 @@ function DulcesGame({
           const tipos = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, 2)
           for (let k = 0; k < b.length; k++) if (b[k] && tipos.includes(b[k]!.s)) clear.add(k)
         }
-        const gain = clear.size * 30
+        clear.add(sel)
+        clear.add(idx)
+        const gain = clear.size * 4
         scoreRef.current += gain
         setScore(scoreRef.current)
         onScore(scoreRef.current)
         setFlash(`+${gain}`)
+        job(clear,b)
         setPopping(clear)
-        for (const k of clear) b[k] = null
         await sleep(220)
+        for (const k of clear) b[k] = null
         setPopping(new Set())
         applyGravity(b)
         setVer(v => v + 1)
@@ -1579,14 +1075,16 @@ function DulcesGame({
     <div className="gm-game">
       <style>{DULCES_CSS}</style>
       <div className="gm-hud">
-        <span className="gm-chip">{t.points}: <b>{score}</b></span>
-        <span className="gm-chip">{t.level}: <b>{level}</b></span>
+        <span className="gm-chip" key={score}>✦ <b>{score}</b></span>
         {wave > 1 && <span className="gm-chip">{t.wave} ×{wave}</span>}
         <button type="button" className="gm-ghost" onClick={() => { onScore(scoreRef.current); onFinish() }}>
           {t.finish}
         </button>
       </div>
 
+      <div className="job" aria-live="polite"><Token kind={(orderNumber-1)%6}/><b>× {needed}</b>
+        {seal?<strong>✓ {seal>1?'+24':''}</strong>:<span>✦ +24 · ⇄ {Math.max(0,moves)}</span>}
+      </div>
       {stuck && (
         <div className="gm-stuck">
           <b>{t.stuckTitle}</b>
@@ -1614,16 +1112,30 @@ function DulcesGame({
                   height: `${size}%`,
                   transform: `translate(${c * 100}%, ${r * 100}%)`,
                 }}
-                onClick={() => tap(i)}
-                aria-label={tile.sp ? `poder ${nombresPoder[tile.sp] ?? ''}` : `dulce ${tile.s + 1}`}
+                onPointerDown={e=>{
+                  if (!e.isPrimary || e.button!==0) return
+                  skipClick.current=false
+                  if (busyRef.current || armed) return
+                  swipe.current={x:e.clientX,y:e.clientY,pointer:e.pointerId}
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                }}
+                onPointerCancel={()=>{swipe.current=null}}
+                onPointerUp={e=>{
+                  const start=swipe.current
+                  if (!start || start.pointer!==e.pointerId) return
+                  swipe.current=null
+                  const dx=e.clientX-start.x, dy=e.clientY-start.y
+                  if (Math.max(Math.abs(dx),Math.abs(dy))<Math.max(12,e.currentTarget.clientWidth*.32)) return
+                  skipClick.current=true
+                  const dest=Math.abs(dx)>Math.abs(dy)?i+Math.sign(dx):i+Math.sign(dy)*D_COLS
+                  if (dest>=0 && dest<D_ROWS*D_COLS && Math.abs(dest%D_COLS-c)<=1) void tap(dest,i)
+                }}
+                onClick={e=>{if(!skipClick.current || e.detail===0) void tap(i)}}
+                data-gem={tile.s} data-cell={i}
+                aria-label={tile.sp ? `poder ${nombresPoder[tile.sp] ?? ''}` : `${tile.s + 1}`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={tile.sp ? PODER_IMG[tile.sp - 1] : PIEZA_IMG[tile.s]}
-                  alt=""
-                  draggable={false}
-                  style={{ width: 34, height: 34, objectFit: 'contain', pointerEvents: 'none' }}
-                />
+                <Token kind={tile.sp===6?6:tile.s}/>
+                {tile.sp>0&&<b className="power">{['','↔','↕','✹','✚','✸','✦'][tile.sp]}</b>}
               </button>
             )
           })}
@@ -1638,7 +1150,7 @@ function DulcesGame({
             key={id}
             type="button"
             className={`gm-pot ${armed === id ? 'gm-pot-armed' : ''}`}
-            title={`${t[`pot${id.charAt(0).toUpperCase()}${id.slice(1)}` as keyof Dict] as string} · ${POT_COST[id]}`}
+            title={`${({martillo:t.potHammer,flechas:t.potArrows,brocha:t.potBrush,mas5:t.potPlus5,arcoiris:t.potShuffle,bomba:t.potBomb})[id]} · ${POT_COST[id]}`}
             onClick={() => usarPotenciador(id)}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1656,12 +1168,12 @@ function DulcesGame({
 
       {/* ver: fuerza re-render al cambiar el tablero */}
       <span hidden>{ver}</span>
-      <p className="gm-instr" style={{ opacity: 0.6 }}>{t.instructions.dulces}</p>
+
     </div>
   )
 }
 /* ═══════════════════════════════════════════════════════════════════════════
-   7. PIEZAS — unir piezas: memoria de parejas con niveles infinitos
+   7. PIEZAS — unir piezas: parejas y mosaico
    ═══════════════════════════════════════════════════════════════════════════ */
 
 interface Piece {
@@ -1671,20 +1183,20 @@ interface Piece {
 }
 
 function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; onScore: (s: number) => void }) {
-  const [level, setLevel] = useState(1)
+  const [turn, setTurn] = useState(1)
   const [cards, setCards] = useState<Piece[]>([])
   const [score, setScore] = useState(0)
   const scoreRef = useRef(0)
   const lockRef = useRef(false)
   const openRef = useRef<number[]>([])
   const startRef = useRef(Date.now())
-  const cols = level <= 2 ? 4 : level <= 5 ? 5 : 6
-  const pairs = Math.min(4 + level, 12)
+  const cols = cards.length<=12?4:cards.length<=20?5:6
+  const pairs = cards.length/2
 
-  const deal = useCallback((lv: number) => {
-    const n = Math.min(4 + lv, 12)
+  const deal = useCallback(() => {
+    const n = Math.min(5+Math.floor(scoreRef.current/210),12)
     const shapes: number[] = []
-    const pool = [...Array(CUTE.length).keys()]
+    const pool = [...Array(12).keys()]
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[pool[i], pool[j]] = [pool[j], pool[i]]
@@ -1704,7 +1216,7 @@ function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; o
   }, [])
 
   useEffect(() => {
-    deal(1)
+    deal()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -1712,6 +1224,7 @@ function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; o
     if (lockRef.current) return
     const card = cards[idx]
     if (!card || card.st !== 'down') return
+    fx("piezas",idx%3)
     const next = cards.map((c, i) => (i === idx ? { ...c, st: 'up' as const } : c))
     setCards(next)
     openRef.current.push(idx)
@@ -1723,23 +1236,23 @@ function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; o
     if (next[a].s === next[b].s) {
       setTimeout(() => {
         const done = next.map((c, i) => (i === a || i === b ? { ...c, st: 'done' as const } : c))
-        const gain = 100
+        fx("piezas",5)
+        const gain = 18
         scoreRef.current += gain
         setScore(scoreRef.current)
         onScore(scoreRef.current)
         setCards(done)
         lockRef.current = false
         if (done.every(c => c.st === 'done')) {
-          /* nivel completo: bonus por rapidez + nivel siguiente */
+          /* bono de velocidad y cambio de mecánica */
           const secs = (Date.now() - startRef.current) / 1000
-          const bonus = Math.max(60, Math.round(400 - secs * 8))
+          const bonus = Math.max(10, Math.round(48 - secs))
           scoreRef.current += bonus
           setScore(scoreRef.current)
           onScore(scoreRef.current)
           setTimeout(() => {
-            const nxt = level + 1
-            setLevel(nxt)
-            deal(nxt)
+            const nxt = turn + 1
+            setTurn(nxt)
           }, 650)
         }
       }, 420)
@@ -1757,19 +1270,23 @@ function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; o
   return (
     <div className="gm-game">
       <div className="gm-hud">
-        <span className="gm-chip">{t.points}: <b>{score}</b></span>
-        <span className="gm-chip">{t.level}: <b>{level}</b></span>
+        <span className="gm-chip" key={score}>✦ <b>{score}</b></span>
         <button type="button" className="gm-ghost" onClick={() => { onScore(scoreRef.current); onFinish() }}>
           {t.finish}
         </button>
       </div>
-      <div className="gm-board" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 10, padding: 14, maxWidth: 460, margin: '0 auto' }}>
+      {turn%2===0?<Mosaic key={turn} lv={turn} done={gain=>{
+        scoreRef.current+=gain;setScore(scoreRef.current);onScore(scoreRef.current)
+        setTimeout(()=>{setTurn(turn+1);deal()},1250)
+      }}/>:<>
+      <div className="gm-board" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols*2}, minmax(0,1fr))`, gap: 10, padding: 14, maxWidth: 460, margin: '0 auto' }}>
         {cards.map((c, i) => (
           <button
-            key={`${level}-${c.id}`}
+            key={`${turn}-${c.id}`} data-face={c.st}
             type="button"
             onClick={() => flip(i)}
             style={{
+              gridColumn: i===cards.length-cards.length%cols ? `${1+cols-cards.length%cols} / span 2` : 'span 2',
               aspectRatio: '1',
               borderRadius: 16,
               border: c.st === 'done' ? '2px solid var(--gold,#ffd166)' : '1px solid rgba(255,135,176,0.4)',
@@ -1784,13 +1301,14 @@ function PiezasGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; o
             }}
             aria-label={c.st === 'down' ? 'pieza' : 'pieza abierta'}
           >
-            {c.st !== 'down' && <CuteSvg s={c.s} size={38} />}
+            {c.st === 'down' ? <Mark id="piezas"/> : <Charm kind={c.s}/>}
           </button>
         ))}
       </div>
       <p className="gm-instr" style={{ opacity: 0.6, textAlign: 'center' }}>
-        {t.level} {level} · {pairs * 2} {t.pieces}
-      </p>
+        {cards.filter(c=>c.st==='done').length} / {pairs * 2} {t.pieces}
+      </p></>}
+
     </div>
   )
 }
@@ -1811,6 +1329,8 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
   const scoreRef = useRef(0)
   const busyRef = useRef(false)
   const comboRef = useRef(1)
+  const lastCross=useRef(0)
+  const [beam,fire]=useState(-1)
   const [score, setScore] = useState(0)
   const [combo, setCombo] = useState(1)
   const [popping, setPopping] = useState<Set<number>>(new Set())
@@ -1873,22 +1393,25 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
     const cross = crossFor(b, idx)
     if (cross.size < 2) {
       /* sin cruz: la bolita tiembla y el combo se reinicia */
-      comboRef.current = 1
+      lastCross.current=0;comboRef.current = 1
       setCombo(1)
       setShake(s => s + 1)
       return
     }
     busyRef.current = true
-    const mult = Math.min(comboRef.current + 1, 5)
-    comboRef.current = mult
-    const gain = cross.size * 10 * mult
+    const mult = Math.min(comboRef.current, 5)
+    comboRef.current = mult+1
+    const rapid=performance.now()-lastCross.current<2400 && lastCross.current>0
+    lastCross.current=performance.now()
+    fx("cruzada",mult)
+    const gain = cross.size * mult+(rapid?3:0)
     scoreRef.current += gain
     setScore(scoreRef.current)
     onScore(scoreRef.current)
     setCombo(mult)
-    setPopping(cross)
-    setFlash(`+${gain}`)
-    await sleep(190)
+    fire(idx);setPopping(cross)
+    setFlash((rapid?"⚡ ":"")+`+${gain}`)
+    await sleep(235);fire(-1)
     setPopping(new Set())
     for (const i of cross) b[i] = null
     applyGravity(b)
@@ -1925,7 +1448,7 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
   return (
     <div className="gm-game">
       <div className="gm-hud">
-        <span className="gm-chip">{t.points}: <b>{score}</b></span>
+        <span className="gm-chip" key={score}>✦ <b>{score}</b></span>
         {combo > 1 && <span className="gm-chip">{t.combo} ×{combo}</span>}
         <button type="button" className="gm-ghost" onClick={() => { onScore(scoreRef.current); onFinish() }}>
           {t.finish}
@@ -1955,16 +1478,17 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
                 onClick={() => { void tap(i) }}
                 aria-label={`cruzada ${tile.s + 1}`}
               >
-                <CuteSvg s={tile.s} size={32} />
+                <Charm kind={tile.s}/>
               </button>
             )
           })}
+          {beam>=0&&<><div className="laser" style={{top:(Math.floor(beam/7)+.5)*size+'%'}}/><div className="laser vertical" style={{left:(beam%7+.5)*size+'%'}}/></>}
           {flash && <div className="gm-flash">{flash}</div>}
         </div>
       </div>
       {/* ver: fuerza re-render al cambiar el tablero */}
       <span hidden>{ver}</span>
-      <p className="gm-instr" style={{ opacity: 0.6 }}>{t.instructions.cruzada}</p>
+
     </div>
   )
 }
@@ -1973,6 +1497,32 @@ function CruzadaGame({ t, onFinish, onScore }: { t: Dict; onFinish: () => void; 
 
 export default function GamesHub(props: GamesHubProps) {
   const t = DICTS[props.lang]
+  const [muted,mute]=useState(false)
+  const [gain,award]=useState(0)
+  useEffect(()=>{try{mute(localStorage.getItem('nh-muted')==='1')}catch{}},[])
+  const sound=<button type="button" className="gm-ask sound" aria-label={{es:'Sonido',en:'Sound',pt:'Som',it:'Suono',fr:'Son',de:'Ton'}[props.lang]} aria-pressed={!muted}
+    onClick={()=>{
+      switchAudio(!muted);mute(!muted)
+      try{localStorage.setItem('nh-muted',muted?'0':'1')}catch{}
+      if(muted)fx(activeGame||'bolitas')
+    }}>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 9H7L12 5V19L7 15H3Z"/><path d={muted?'M16 9L22 15M22 9L16 15':'M16 9Q19 12 16 15M19 6Q25 12 19 18'}/>
+    </svg></button>
+  const [current,choose]=useState(0)
+  const focused=order[current]
+  const origin=useRef<number|null>(null)
+  const [offset,slide]=useState(0)
+  const change=(delta:number)=>choose(v=>(v+delta+order.length)%order.length)
+  const [help,setHelp]=useState<GameId|'coins'|null>(null)
+  const dialog=useRef<HTMLDialogElement>(null)
+  const [paid,setPaid]=useState<number|null|undefined>()
+  const [live,setLive]=useState(0)
+  const ticket=useRef('')
+  const finished=useRef(false)
+  const explain=(topic:GameId|'coins')=>{setHelp(topic);dialog.current?.showModal()}
+  const ask=(topic:GameId|'coins')=><button type="button" className="gm-ask" aria-label={(topic==='coins'?t.coins:t.games[topic])+' ?'} onClick={()=>explain(topic)}>?</button>
+
   const [tab, setTab] = useState<'games' | 'shop'>('games')
   const [activeGame, setActiveGame] = useState<GameId | null>(null)
   const [roundKey, setRoundKey] = useState(0)
@@ -2009,12 +1559,17 @@ export default function GamesHub(props: GamesHubProps) {
   }, [])
 
   const openGame = useCallback((id: GameId) => {
+    switchAudio(muted);award(0)
     liveRef.current = 0
+    setLive(0)
+    setPaid(undefined)
+    finished.current=false
+    ticket.current=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
     setBuyErrorItem(null)
     setResult(null)
     setActiveGame(id)
     setRoundKey(k => k + 1)
-  }, [])
+  }, [muted])
 
   const backToHub = useCallback(() => {
     setBuyErrorItem(null)
@@ -2023,22 +1578,36 @@ export default function GamesHub(props: GamesHubProps) {
   }, [])
 
   const handleScore = useCallback((s: number) => {
+    if(s>liveRef.current)award(s-liveRef.current)
     liveRef.current = s
+    setLive(s)
   }, [])
 
-  /* Terminar la sesión: manda el puntaje al servidor (10 puntos = 1 moneda)
-     y muestra la pantalla de resultado */
-  const handleFinish = useCallback(
-    (game: GameId) => {
-      const score = Math.max(0, Math.round(liveRef.current))
-      liveRef.current = 0
-      onEarnRef.current(game, score)
-      setBests(saveBest(game, score))
-      setResult({ game, score })
-    },
-    [],
-  )
-
+  const collect = useCallback(async(game:GameId,score:number)=>{
+    const id=ticket.current
+    setPaid(undefined)
+    const n=await onEarnRef.current(game,score,id).catch(()=>null)
+    if(ticket.current===id) setPaid(n)
+  },[])
+  const handleFinish=useCallback((game:GameId)=>{
+    if(finished.current) return
+    finished.current=true
+    const score=Math.max(0,Math.round(liveRef.current))
+    setBests(saveBest(game,score))
+    setResult({game,score})
+    void collect(game,score)
+  },[collect])
+  useEffect(()=>{
+    if(!activeGame || result) return
+    const onKey=(ev:KeyboardEvent)=>{
+      if(ev.key==='Escape' && !dialog.current?.open) handleFinish(activeGame)
+    }
+    window.addEventListener('keydown',onKey)
+    return ()=>window.removeEventListener('keydown',onKey)
+  },[activeGame,result,handleFinish])
+  const report=useCallback((s:number)=>{if(roundKey===roundRef.current && !finished.current) handleScore(s)},[roundKey,handleScore])
+  const roundRef=useRef(roundKey)
+  roundRef.current=roundKey
   const clearBuyError = useCallback(() => {
     if (buyTimerRef.current !== null) {
       window.clearTimeout(buyTimerRef.current)
@@ -2056,6 +1625,7 @@ export default function GamesHub(props: GamesHubProps) {
   )
 
   const handleBuy = async (itemId: string): Promise<void> => {
+    if(buyingItem) return
     clearBuyError()
     setBuyingItem(itemId)
     let ok = false
@@ -2076,8 +1646,20 @@ export default function GamesHub(props: GamesHubProps) {
   }
 
   return (
-    <div className="gm-root">
+    <div className="gm-root" data-world={activeGame || undefined}>
       <style>{GM_CSS}</style>
+      {activeGame&&<Scenery key={activeGame} id={activeGame} scene={sceneFor(live)}/>}
+      <dialog className="gm-help" ref={dialog} aria-labelledby="help-title" onClose={()=>setHelp(null)} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
+        <article data-world={help}>
+          <button className="gm-ask" aria-label={t.back} onClick={()=>dialog.current?.close()}>×</button>
+          {help==='coins'?<CoinIcon size={52}/>:help && <Mark id={help}/>}
+          <h2 id="help-title">{help==='coins'?t.coins:help && t.games[help]}</h2>
+          <p>{help==='coins'?t.coinRate:help && t.instructions[help]}</p>
+          {help&&help!=='coins'&&<p className="land-tip">{{es:'El paisaje cambia cada 100 puntos. Tu puntaje sigue sumando.',en:'The scenery changes every 100 points. Your score keeps growing.',pt:'A paisagem muda a cada 100 pontos. A pontuação continua.',fr:'Le décor change tous les 100 points. Le score continue.',it:'Lo sfondo cambia ogni 100 punti. Il punteggio continua.',de:'Die Kulisse wechselt alle 100 Punkte. Deine Punkte bleiben erhalten.'}[props.lang]}</p>}
+          {help==='dulces' && <ul>{[t.potHammerH,t.potArrowsH,t.potBrushH,t.potPlus5H,t.potShuffleH,t.potBombH].map((h,i)=><li key={i}><img alt="" width="28" src={Object.values(POT_IMG)[i]}/>{h}</li>)}</ul>}
+        </article>
+      </dialog>
+
       {activeGame === null ? (
         <>
           <div className="gm-header">
@@ -2095,8 +1677,8 @@ export default function GamesHub(props: GamesHubProps) {
               <span>{props.coinsToday}</span>
               <span className="gm-coin-label">{t.today}</span>
             </div>
+            {sound}{ask('coins')}
           </div>
-          <p className="gm-instr" style={{ marginTop: -6 }}>{t.coinRate}</p>
           <div className="gm-tabs">
             <button
               type="button"
@@ -2114,24 +1696,39 @@ export default function GamesHub(props: GamesHubProps) {
             </button>
           </div>
           {tab === 'games' ? (
-            <div className="gm-grid">
-              {(['bolitas', 'dulces', 'piezas', 'cruzada'] as GameId[]).map(id => {
-                const best = bests[id]
-                return (
-                  <button key={id} type="button" className="gm-card" onClick={() => openGame(id)}>
-                    <span className="gm-card-icon"><GameArtIcon game={id} /></span>
-                    <span className="gm-card-name">{t.games[id]}</span>
-                    <span className="gm-card-instr">{t.instructions[id]}</span>
-                    {best !== undefined && (
-                      <span className="gm-card-best">
-                        <CrownIcon size={12} /> {t.record}: {best}
-                      </span>
-                    )}
-                    <span className="gm-card-play">{t.play} ▸</span>
-                  </button>
-                )
-              })}
-            </div>
+            <section className="ribbon" aria-label={t.tabGames} tabIndex={0}
+              onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();change(e.key==='ArrowLeft'?-1:1)}}}>
+              <div className="slides"
+                onPointerDown={e=>{if(e.button===0&&e.isPrimary){origin.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}}
+                onPointerMove={e=>{if(origin.current!==null&&e.isPrimary)slide(Math.max(-110,Math.min(110,e.clientX-origin.current)))}}
+                onPointerCancel={()=>{origin.current=null;slide(0)}}
+                onPointerUp={e=>{
+                  if(origin.current===null||!e.isPrimary)return
+                  const dx=e.clientX-origin.current
+                  origin.current=null;slide(0)
+                  if(Math.abs(dx)>32) change(dx<0?1:-1)
+                  else {
+                    const box=e.currentTarget.getBoundingClientRect()
+                    const delta=e.clientX-box.left-box.width/2
+                    if(Math.abs(delta)>e.currentTarget.clientHeight/2)change(Math.sign(delta))
+                    else openGame(focused)
+                  }
+                }}>
+                {order.map((id,i)=>{
+                  const pos=(i-current+10)%7-3
+                  return <div className="slide" data-world={id} key={id} aria-hidden="true"
+                    style={{transform:'translateX(calc('+pos*108+'% + '+offset+'px)) scale('+(pos===0?1:.86)+')',opacity:pos===0?1:Math.abs(pos)===1?.38:0,transition:offset?'none':undefined}}>
+                    <Mark id={id}/>
+                  </div>
+                })}
+              </div>
+              <button className="arc-prev" aria-label={t.games[order[(current+6)%7]]} onClick={()=>change(-1)}>‹</button>
+              <button className="arc-next" aria-label={t.games[order[(current+1)%7]]} onClick={()=>change(1)}>›</button>
+              <div className="arc-dots">{order.map((id,i)=><button key={id} aria-label={t.games[id]} aria-current={i===current} onClick={()=>choose(i)}/>)}</div>
+              <div className="arc-name" aria-live="polite">{t.games[focused]} {ask(focused)}</div>
+              <div className="arc-best"><CrownIcon size={14}/> {t.record} · {bests[focused]??0}</div>
+              <button type="button" className="gm-btn launch" onClick={()=>openGame(focused)}>{t.play} ▸</button>
+            </section>
           ) : (
             <div>
               <div className="gm-shop-title">{t.shopTitle}</div>
@@ -2143,7 +1740,7 @@ export default function GamesHub(props: GamesHubProps) {
                     const isOwned = props.owned.includes(item.id)
                     return (
                       <div key={item.id} className="gm-shop-card">
-                        <span className="gm-sticker"><CuteSvg s={(item.id.length * 3) % CUTE.length} size={30} /></span>
+                        <span className="gm-sticker">{props.renderItem(item.stickerId)}</span>
                         <span className="gm-shop-name">{item.id}</span>
                         <span className="gm-cost">
                           <CoinIcon size={14} /> {item.cost}
@@ -2173,7 +1770,7 @@ export default function GamesHub(props: GamesHubProps) {
         </>
       ) : result !== null ? (
         <div className="gm-panel">
-          <div className="gm-final">
+          <div className="gm-final"><Mark id={result.game}/>
             <div className="gm-final-msg">
               <CrownIcon size={26} /> {t.veryGood}
             </div>
@@ -2182,10 +1779,10 @@ export default function GamesHub(props: GamesHubProps) {
             </div>
             <div className="gm-final-score">{result.score}</div>
             <div className="gm-final-label">
-              <CoinIcon size={14} /> ≈ {Math.floor(result.score / 10)} {t.coins}
+              <CoinIcon size={18} /> {paid===undefined?'…':paid===null?<button className="gm-btn" onClick={()=>collect(result.game,result.score)}>{props.retry}</button>:`+${paid} ${t.coins}`} {ask('coins')}
             </div>
             <div className="gm-final-btns">
-              <button type="button" className="gm-btn" onClick={() => openGame(result.game)}>
+              <button type="button" className="gm-btn" disabled={paid==null} onClick={() => openGame(result.game)}>
                 {t.playAgain}
               </button>
               <button type="button" className="gm-ghost" onClick={backToHub}>
@@ -2201,19 +1798,35 @@ export default function GamesHub(props: GamesHubProps) {
               ← {t.back}
             </button>
             <span className="gm-panel-name">{t.games[activeGame]}</span>
+            {sound}{ask(activeGame)}
           </div>
-          <p className="gm-instr">{t.instructions[activeGame]}</p>
+          <div className="gm-quest">
+            {live>0&&gain>0&&<div className="prize" key={live} aria-hidden>+{gain}
+              {Array.from({length:10},(_,i)=><i key={i} style={{rotate:i*36+'deg'}}/>)}
+            </div>}
+            <Mark id={activeGame}/>
+            <div className="gm-meter" data-points={live}>
+              <div className="land-score"><b>{t.points} · {live}</b>
+              <span><svg aria-hidden width="16" height="15" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="1" y="1" width="18" height="16" rx="4"/><circle cx="6" cy="6" r="1.4"/><path d="m2 14 5-5 3 3 4-6 5 7"/></svg>
+              {(Math.floor(live/SCENE_STEP)+1)*SCENE_STEP}</span></div>
+              <progress aria-label={t.points} value={live%SCENE_STEP} max={SCENE_STEP}/></div>
+            <CoinIcon size={19}/><b>{props.coins}</b>{ask('coins')}
+          </div>
+          {(activeGame==='luces'||activeGame==='eco'||activeGame==='miel') && (()=>{
+            const Game={luces:Lights,eco:Echo,miel:Studio}[activeGame]
+            return <Game key={roundKey} paused={!!help} finish={t.finish} onScore={report} onFinish={()=>handleFinish(activeGame)}/>
+          })()}
           {activeGame === 'bolitas' && (
-            <BolitasGame key={`bolitas-${roundKey}`} t={t} onFinish={() => handleFinish('bolitas')} onScore={handleScore} />
+            <Tide paused={!!help} finish={t.finish} key={`bolitas-${roundKey}`} onFinish={() => handleFinish('bolitas')} onScore={report} />
           )}
           {activeGame === 'dulces' && (
-            <DulcesGame key={`dulces-${roundKey}`} t={t} onFinish={() => handleFinish('dulces')} onScore={handleScore} coins={props.coins} onSpendCoins={props.onSpendCoins} />
+            <Workshop key={`dulces-${roundKey}`} t={t} onFinish={() => handleFinish('dulces')} onScore={report} coins={props.coins} onSpendCoins={props.onSpendCoins} />
           )}
           {activeGame === 'piezas' && (
-            <PiezasGame key={`piezas-${roundKey}`} t={t} onFinish={() => handleFinish('piezas')} onScore={handleScore} />
+            <PiezasGame key={`piezas-${roundKey}`} t={t} onFinish={() => handleFinish('piezas')} onScore={report} />
           )}
           {activeGame === 'cruzada' && (
-            <CruzadaGame key={`cruzada-${roundKey}`} t={t} onFinish={() => handleFinish('cruzada')} onScore={handleScore} />
+            <CruzadaGame key={`cruzada-${roundKey}`} t={t} onFinish={() => handleFinish('cruzada')} onScore={report} />
           )}
         </div>
       )}
