@@ -1,3 +1,4 @@
+import { DAILY, payout, rewardDay } from '../../rewards'
 /* ═══════════════════════════════════════════════════════════════════════════
    SERVIDOR DEL LIBRO — TODO EN UN ARCHIVO (app/api/[...path]/route.ts)
 
@@ -161,9 +162,17 @@ function getDriver(): Promise<SqlDriver> {
 }
 
 async function initDriver(): Promise<SqlDriver> {
-  const tursoUrl = process.env.TURSO_DATABASE_URL
+  const preview = process.env.VERCEL_ENV === 'preview' ||
+    (process.env.VERCEL === '1' && process.env.VERCEL_ENV !== 'production')
+  const tursoUrl = preview ? process.env.PREVIEW_TURSO_DATABASE_URL : process.env.TURSO_DATABASE_URL
+  const token = preview ? process.env.PREVIEW_TURSO_AUTH_TOKEN : process.env.TURSO_AUTH_TOKEN
+  if (preview && (!tursoUrl || !token || !tursoUrl.startsWith('libsql://nh-pruebas-5-') ||
+      new URL(tursoUrl).hostname === (process.env.TURSO_DATABASE_URL ? new URL(process.env.TURSO_DATABASE_URL).hostname : '') ||
+      token === process.env.TURSO_AUTH_TOKEN)) {
+    throw new Error('Preview requiere su propia base nh-pruebas-5 y su propio token')
+  }
   const d = tursoUrl
-    ? await createRemoteDriver(tursoUrl, process.env.TURSO_AUTH_TOKEN)
+    ? await createRemoteDriver(tursoUrl, token)
     : await createLocalDriver()
   console.log(`[db] modo de almacenamiento: ${tursoUrl ? 'Turso Cloud (remoto)' : 'SQLite local (archivo)'}`)
 
@@ -298,6 +307,8 @@ async function ensureAuthTables(d: SqlDriver): Promise<void> {
       createdAt INTEGER NOT NULL
     )`
   )
+  await ensureColumn(d,'Score','roundKey TEXT')
+  await d.run('CREATE UNIQUE INDEX IF NOT EXISTS round_once ON Score(userId,roundKey)')
   await ensureColumn(d, 'Score', 'coins INTEGER NOT NULL DEFAULT 0')
   await ensureColumn(d, 'Score', "day TEXT NOT NULL DEFAULT ''")
   await d.run(
@@ -1202,7 +1213,7 @@ function needAuth() {
    + los 6 viejos (por si un móvil con caché aún los manda) + «regalo» (las
    monedas que traía el modo invitado cuando alguien crea su cuenta) */
 const GAME_IDS = [
-  'bolitas', 'dulces', 'piezas', 'cruzada',
+  'bolitas', 'dulces', 'piezas', 'cruzada', 'luces','eco','miel',
   'memoria', 'reflejos', 'corazones', 'mates', 'estrella', 'ppt',
 
 ]
@@ -1569,8 +1580,7 @@ export async function GET(req: Request, ctx: Ctx) {
       if (!user) return needAuth()
       const bookId = user.bookId
       const d = await getDriver()
-      const day = new URL(req.url).searchParams.get('day') ?? ''
-      const today = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0,10)
+      const today = rewardDay()
       const [settings,entries,[book],members,[coinsRow],ownedRows,[todayRow]] = await Promise.all([
         prisma.settings.upsert({where:{id:bookId},create:{id:bookId,startDate:new Date(Date.now()-152*86400000)},update:{}}),
         prisma.pageEntry.findMany({bookId}),
@@ -1578,7 +1588,7 @@ export async function GET(req: Request, ctx: Ctx) {
         bookMembers(d,bookId),
         d.all('SELECT coins FROM AppUser WHERE id=?',[user.id]),
         d.all('SELECT itemId FROM OwnedItem WHERE userId=?',[user.id]),
-        d.all('SELECT SUM(coins) AS s FROM Score WHERE userId=? AND day=?',[user.id,today]),
+        d.all("SELECT SUM(coins) AS s FROM Score WHERE userId=? AND day=? AND game!='regalo'",[user.id,today]),
       ])
       const partner = members.find(m => Number(m.id) !== user.id) ?? null
       /* El código se ve mientras la pareja no esté completa; y si el dueño
@@ -1739,23 +1749,25 @@ export async function POST(req: Request, ctx: Ctx) {
     if (head === 'games' && id === 'score') {
       const b = await req.json().catch(() => null)
       const game = typeof b?.game === 'string' ? b.game : ''
-      /* Juegos infinitos: la sesión puede durar largo y juntar muchos puntos,
-         así que el tope de monedas por envío sube de 100 a 600 (cada 10 puntos
-         = 1 moneda). Puntaje 0 no da nada. */
-      const score = Math.max(0, Math.min(100000, Math.floor(Number(b?.score) || 0)))
-      const day = typeof b?.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.day) ? b.day : new Date().toISOString().slice(0, 10)
-      if (!GAME_IDS.includes(game)) return fail('bad request')
-      const coins = score > 0 ? Math.max(2, Math.min(600, Math.round(score / 10))) : 0
+      if (!GAME_IDS.includes(game) || !Number.isSafeInteger(b.score) || b.score<0) return fail('bad request')
+      const score = b.score
+      const day = rewardDay()
+      const key = b.roundKey ?? randomUUID()
+      if (typeof key !== 'string' || !/^[a-f0-9-]{32,36}$/i.test(key)) return fail('bad round')
       const d = await getDriver()
+      // La misma transacción calcula el saldo disponible y acredita una sola vez.
       await d.batch([
-        ['INSERT INTO Score (userId, game, score, coins, day, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
-        [user.id, game, score, coins, day, Date.now()]],
-        ['UPDATE AppUser SET coins = coins + ? WHERE id = ?', [coins, user.id]],
+        [`INSERT INTO Score(userId,game,score,coins,day,createdAt,roundKey)
+          SELECT ?,?,?,MAX(0,MIN(?,?-COALESCE(SUM(coins),0))),?,?,?
+          FROM Score WHERE userId=? AND day=? AND game!='regalo'
+          ON CONFLICT(userId,roundKey) DO NOTHING`,
+          [user.id,game,score,payout(score),DAILY,day,Date.now(),key,user.id,day]],
+        ['UPDATE AppUser SET coins=coins+(SELECT coins FROM Score WHERE userId=? AND roundKey=?) WHERE id=? AND changes()=1',[user.id,key,user.id]]
       ])
-      const row = (await d.all('SELECT coins FROM AppUser WHERE id = ?', [user.id]))[0]
-      const todayRow = (await d.all('SELECT SUM(coins) AS s FROM Score WHERE userId = ? AND day = ?', [user.id, day]))[0]
-      const today = Math.max(0, Number(todayRow?.s) || 0)
-      return NextResponse.json({ ok: true, coins, total: num(row?.coins, 0), today })
+      const [row]=await d.all(`SELECT u.coins AS total,s.coins,
+        (SELECT COALESCE(SUM(coins),0) FROM Score WHERE userId=u.id AND day=? AND game!='regalo') AS today
+        FROM AppUser u JOIN Score s ON u.id=s.userId WHERE u.id=? AND s.roundKey=?`,[day,user.id,key])
+      return NextResponse.json({ok:true,coins:Number(row.coins),total:Number(row.total),today:Number(row.today)})
     }
 
     /* Comprar un sticker de la tienda con monedas */
