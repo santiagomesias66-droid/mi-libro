@@ -15,9 +15,9 @@
      pantalla completa: tope alto (1250px) y alto guiado por dvh (respeta
      la barra del navegador en celular y el modo app instalada). */
   --bw: min(94vw * var(--zoom, 1), 92dvh * var(--zoom, 1), 1250px * var(--zoom, 1));
-  --bh: calc(var(--bw) * 0.66);
+  /* Carta vertical por cara. La anchura del pliego equivale a 17 pulgadas. */
+  --bh: calc(var(--bw) * 11 / 17);
   --th: 1.15px;
-  --flip-dur: 1.25s;
 }
 
 * { box-sizing: border-box; }
@@ -267,7 +267,7 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   height: var(--bh);
   perspective: 2400px;
   perspective-origin: 50% 40%;
-  transition: transform var(--flip-dur) cubic-bezier(0.42, 0.02, 0.32, 1);
+  /* La cámara y el giro comparten el reloj de usePageTurn. */
 }
 .scene-closed { transform: translateX(calc(var(--bw) * -0.25)); }
 /* Modo página única (móvil vertical): la cámara mira una mitad del pliego.
@@ -275,8 +275,6 @@ button { font-family: var(--font-body); touch-action: manipulation; }
    página 0 queda exactamente donde estaba la tapa, sin saltos. */
 .scene-sp-r { transform: translateX(calc(var(--bw) * -0.25)); }
 .scene-sp-l { transform: translateX(calc(var(--bw) * 0.25)); }
-/* Pasos que solo desplazan la vista (sin voltear hoja): más rápidos */
-.scene-pan { transition-duration: 0.9s; }
 /* El vaivén de flotación se aplica desde FUERA del mundo 3D (aquí).
    Si se animara el transform de un elemento preserve-3d (como .book-float
    antes), Safari/iPad aplasta el orden de profundidad y las letras de las
@@ -336,40 +334,15 @@ button { font-family: var(--font-body); touch-action: manipulation; }
      Antes todas las hojas «corrían» su translateZ al pasar la página y en
      iPad (Safari) se veía todo el libro temblar y montarse las hojas. */
   transition: none;
-  will-change: transform;
+  transform: var(--rest-pose);
 }
-/* La hoja que vuela: easing simétrico para que el punto de canto (90°)
-   caiga justo a la mitad del tiempo, donde se hace el cambio de cara.
-   Un pequeño translateZ la levanta por encima del resto del bloque. */
-.sheet.flipping {
-  transition: transform var(--flip-dur) cubic-bezier(0.45, 0.05, 0.55, 0.95);
-}
-
-/* --- Arco de elevación durante el volteo rígido (iOS/iPad) ---
-   Safari NO trocea planos que se intersectan (Chromium sí): la hoja que
-   gira pasaba «cortando» la pila de hojas vecinas y en iPad se veía el
-   libro romperse en trozos. Con este arco la hoja se eleva ~58px por
-   encima de la pila a mitad de giro y aterriza limpia sobre su lado.
-   La animación gana a la transition y a la transform en línea mientras
-   dura; su pose final (translateZ 0) coincide con la pose de reposo,
-   así que no hay salto al quitar la clase. */
-.sheet.flipping.fwd {
-  animation: sheetArcFwd var(--flip-dur) cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
-}
-.sheet.flipping.bwd {
-  animation: sheetArcBwd var(--flip-dur) cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
-}
-@keyframes sheetArcFwd {
-  0%   { transform: rotateY(0deg) translateZ(0px); }
-  50%  { transform: rotateY(-90deg) translateZ(58px); }
-  100% { transform: rotateY(-180deg) translateZ(0px); }
-}
-@keyframes sheetArcBwd {
-  0%   { transform: rotateY(-180deg) translateZ(0px); }
-  50%  { transform: rotateY(-90deg) translateZ(58px); }
-  100% { transform: rotateY(0deg) translateZ(0px); }
-}
-
+.sheet.flipping, .sheet.bending, .turning .scene { will-change: transform; }
+.turning .scene-float { animation-play-state: paused; transition: none; }
+.stage .reading-book, .stage .flip-zone { touch-action: pan-y pinch-zoom; }
+.reading-book { user-select: none; -webkit-user-select: none; cursor: grab; }
+.turning .reading-book { cursor: grabbing; }
+.turning .book .face, .turning .back-cover { pointer-events: none; }
+.turning .book .sheet-cover .cover-front { filter: none; }
 /* --- Anti-espejo en Safari/iPad ---
    WebKit no cumple de forma fiable `backface-visibility: hidden` cuando la
    cara lleva overflow + border-radius + container-type: la cara que mira al
@@ -380,23 +353,10 @@ button { font-family: var(--font-body); touch-action: manipulation; }
 .sheet.sheet-flipped:not(.flipping):not(.bending) .face.front { visibility: hidden; }
 .sheet:not(.sheet-flipped):not(.flipping):not(.bending) .face.back { visibility: hidden; }
 
-/* Y durante el volteo rígido (tapa dura y modo «menos movimiento») el culling
-   tampoco se cumple: la cara visible se cambia a mano justo a mitad del giro,
-   cuando la hoja está de canto (90°) y el cambio no se aprecia. */
-.sheet.flipping.fwd .face.front { animation: faceHideMid var(--flip-dur) both; }
-.sheet.flipping.fwd .face.back { animation: faceShowMid var(--flip-dur) both; }
-.sheet.flipping.bwd .face.front { animation: faceShowMid var(--flip-dur) both; }
-.sheet.flipping.bwd .face.back { animation: faceHideMid var(--flip-dur) both; }
-@keyframes faceHideMid { 0%, 49.9% { visibility: visible; } 50%, 100% { visibility: hidden; } }
-@keyframes faceShowMid { 0%, 49.9% { visibility: hidden; } 50%, 100% { visibility: visible; } }
-
-/* --- Volteo suave (página que se dobla como papel) --- */
-.sheet.bending { transition: none; }
-.sheet.bending .face { visibility: hidden; }
-/* …pero las copias de la página dentro de las franjas sí se ven */
-.sheet.bending .strip-content .face { visibility: visible; }
-
+/* Las ventanas heredan la visibilidad elegida por paintTurn, también en WebKit. */
+.sheet.bending > .face { visibility: hidden; }
 .flip-strips {
+  --sw: calc(var(--bw) / 2 / var(--slices));
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
@@ -409,6 +369,7 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   top: 0;
   height: 100%;
   width: var(--sw);
+  transform-origin: left center;
   transform-style: preserve-3d;
   will-change: transform;
 }
@@ -417,7 +378,7 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   left: 0;
   top: 0;
   bottom: 0;
-  width: calc(var(--sw) + 3px); /* solape generoso: evita las costuras oscuras entre capas compuestas */
+  width: calc(var(--sw) + 0.72px); /* cubre la costura de redondeo */
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -425,7 +386,7 @@ button { font-family: var(--font-body); touch-action: manipulation; }
      y la hoja desaparece durante el volteo */
   background: radial-gradient(115% 100% at 50% 0%, #fffdf7 0%, #f7f0e3 68%, #efe5d2 100%);
 }
-.strip-win.bk { transform: rotateY(180deg); }
+.strip-win.bk { transform: rotateY(180deg); transform-origin: calc(var(--sw) / 2) center; }
 /* La ventana trasera ya aporta el único espejo (180°): la cara interior
    dentro de la franja no debe rotarse otra vez o el rebanado sale mal */
 .strip-content .face.back { transform: none; }
@@ -433,14 +394,18 @@ button { font-family: var(--font-body); touch-action: manipulation; }
   position: absolute;
   top: 0;
   bottom: 0;
-  width: calc(var(--sw) * 6);
+  width: calc(var(--bw) / 2);
 }
-.strip-shade {
+.paper-light, .paper-fold, .paper-glint {
   position: absolute;
   inset: 0;
-  transform: translateZ(0.4px);
   pointer-events: none;
 }
+.paper-fold, .paper-glint { opacity: 0; will-change: opacity; }
+.paper-glint {
+  background: linear-gradient(104deg, transparent 0%, rgba(255,250,228,.38) 47%, transparent 100%);
+}
+.strip:last-child .paper-glint { box-shadow: inset -2px 0 2px #fffce7; }
 .face {
   position: absolute;
   inset: 0;
@@ -501,51 +466,71 @@ button { font-family: var(--font-body); touch-action: manipulation; }
 .face.back .fold-shade, .cover-back .fold-shade {
   background: linear-gradient(to left, rgba(0, 0, 0, 0.55), transparent 55%);
 }
-.flipping .fold-shade { animation: foldPulse var(--flip-dur) ease-out both; }
-@keyframes foldPulse {
-  0% { opacity: 0; }
-  32% { opacity: 0.6; }
-  100% { opacity: 0; }
-}
-
-/* Sombra proyectada sobre las hojas vecinas mientras una vuela */
+/* Ambas penumbras se recortan en la cara receptora. La mezcla y la
+   proyección cambian en paintTurn sin modificar filtros durante el giro. */
 .under-shadow {
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: 9;
   pointer-events: none;
+  transform: scaleX(0);
+}
+.under-shadow > i {
+  position: absolute;
+  inset: -3% 1%;
+  background: linear-gradient(to right, #240d1d 0%, #411e2b 77%, #59303d 93%, transparent);
   opacity: 0;
+  filter: blur(calc(var(--bw) * .003));
 }
-.cast-src .face.front .under-shadow,
-.cast-src .back-cover .under-shadow {
-  background: linear-gradient(to right, rgba(26, 10, 16, 0.6), rgba(26, 10, 16, 0.22) 42%, transparent 68%);
-  animation: castPulse var(--flip-dur) ease-out both;
+.under-shadow > i + i { filter: blur(calc(var(--bw) * .021)); }
+.face.back > .under-shadow > i { transform: scaleX(-1); }
+.back-cover { overflow: hidden; }
+.sheet:not(.sheet-cover) .face::before {
+  background: linear-gradient(to right, #48243345, #6034281a 4%, #f6dbb80a 12%, transparent 17%);
 }
-.cast-src .face.back .under-shadow {
-  background: linear-gradient(to left, rgba(26, 10, 16, 0.6), rgba(26, 10, 16, 0.22) 42%, transparent 68%);
-  animation: castPulse var(--flip-dur) ease-out both;
+.sheet:not(.sheet-cover) .face.back::before { transform: scaleX(-1); }
+.sheet:not(.sheet-cover) .face::after {
+  /* Fibras finas, estáticas y locales. Debajo de la tinta y las fotos. */
+  z-index: 0;
+  background:
+    repeating-linear-gradient(9deg, #7b4a2706 0 .6px, transparent .6px 4px),
+    repeating-linear-gradient(101deg, transparent 0 2px, #fffbeb40 2px 2.7px, transparent 2.7px 7px);
 }
-.cast-dst .face.front .under-shadow {
-  background: linear-gradient(to left, rgba(26, 10, 16, 0.5), transparent 62%);
-  animation: landPulse var(--flip-dur) ease-out both;
+.paper-detail {
+  position: absolute;
+  bottom: 3.7%;
+  left: 40%;
+  width: 20%;
+  z-index: 1;
+  color: rgb(var(--pr3) / .44);
+  pointer-events: none;
 }
-.cast-dst .face.back .under-shadow,
-.cast-dst .back-cover .under-shadow {
-  background: linear-gradient(to right, rgba(26, 10, 16, 0.5), transparent 62%);
-  animation: landPulse var(--flip-dur) ease-out both;
+.book .page-num {
+  font: italic 3.1cqw/1.1 Georgia, 'Times New Roman', serif;
+  font-variant-numeric: oldstyle-nums;
+  color: rgba(83,47,52,.66);
 }
-@keyframes castPulse {
-  0% { opacity: 0; }
-  22% { opacity: 0.55; }
-  62% { opacity: 0.18; }
-  100% { opacity: 0; }
+.book .entry-text { text-rendering: optimizeLegibility; font-kerning: normal; }
+.book .entry-photo:not(.con-marco) {
+  background: linear-gradient(135deg, #fff, #fffaf2);
+  box-shadow: 0 1px 2px #2f101f20, 0 6px 14px #421b282d;
 }
-@keyframes landPulse {
-  0%, 46% { opacity: 0; }
-  76% { opacity: 0.45; }
-  100% { opacity: 0; }
+.page-memories { position: absolute; inset: 0; z-index: 5; }
+/* El canto de las hojas lejanas conserva el grosor de la pila. */
+.distant-sheet > .face > :is(.page-memories, .page-marco-wrap, .under-shadow) { display: none; }
+.turn-meter {
+  pointer-events: none;
+  position: fixed;
+  right: 8px;
+  top: calc(90px + env(safe-area-inset-top, 0px));
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #23101fee;
+  color: #fff4e3;
+  font: 12px ui-monospace, monospace;
+  z-index: 80;
 }
-
+.cached-reader .hud-bottom { bottom: calc(15px + env(safe-area-inset-bottom, 0px)); }
 /* ===== Portada ===== */
 .sheet-cover .face { border-radius: 4px 16px 16px 4px; }
 .sheet-cover .face.back { border-radius: 16px 4px 4px 16px; }
@@ -1058,31 +1043,35 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7), 0 0 60px rgb(var(--pr) / 0.2);
 }
 
-/* ===== Pista de apertura ===== */
-.open-hint {
-  position: fixed;
-  left: 50%;
-  bottom: 10vh;
-  transform: translateX(-50%);
-  z-index: 35;
-  color: var(--pink-soft);
-  font-size: clamp(18px, 3vw, 24px);
-  text-shadow: 0 0 18px rgb(var(--pr) / 0.6);
-  animation: bob 2.6s ease-in-out infinite;
-  pointer-events: none;
-  white-space: nowrap;
-  font-weight: 600;
+/* Navegación por botones, también en portada y en la copia local. */
+.book-controls { margin-inline: auto; width: fit-content; }
+.book-controls .book-step {
+  min-width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  transition: background-color .15s;
 }
-@keyframes bob {
-  0%, 100% { transform: translateX(-50%) translateY(0); opacity: 0.85; }
-  50% { transform: translateX(-50%) translateY(8px); opacity: 1; }
+.book-controls .book-open {
+  display: inline-flex;
+  width: auto;
+  padding: 0 12px;
+  border-radius: 24px;
+  gap: 6px;
+  font-weight: 700;
+}
+.book-controls .book-step[aria-disabled="true"] { opacity: .58; cursor: default; }
+.book-controls button:focus-visible { outline: 3px solid #ffe5ad; outline-offset: 2px; }
+.book-controls .page-ind { color: #ffe6ee; }
+.book-controls .btn-ghost { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .book-controls .tb-btn { transition: none; }
 }
 
 /* ===== Responsive ===== */
 @media (max-width: 640px) {
   /* Modo página única: el pliego mide el doble del ancho de pantalla y la
      cámara muestra una sola página (94vw) llena de arriba a abajo. Cap de
-     altura para teléfonos acostados (bh = 0.66 · bw ≤ 75dvh). */
+     altura para teléfonos acostados (bh = 11/17 · bw ≤ 75dvh). */
   :root {
     --bw: min(188vw * var(--zoom, 1), 114dvh * var(--zoom, 1));
   }
@@ -1092,13 +1081,46 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
   .zoom-val { display: none; }
   .sel-panel { bottom: 70px; gap: 8px; padding: 8px 12px; }
   input[type='range'] { width: 64px; }
-  .flip-zone { width: 13%; }
-  /* En página única las zonas viven en los bordes de la PANTALLA (el pliego
-     es más ancho que ella); alto recortado para no robar toques a los «+» */
-  .flip-zone { top: 22%; height: 56%; }
-  .flip-zone.left { left: 0.5vw; }
-  .flip-zone.right { right: 0.5vw; }
+  /* La superficie de lectura recibe el gesto completo. Los botones fijos
+     permanecen accesibles sin tapar fotos en los extremos de la página. */
+  .book-controls {
+    max-width: calc(100vw - 8px);
+    padding: 4px;
+    gap: clamp(2px, 3vw - 8px, 6px);
+    flex-wrap: nowrap;
+  }
+  .book-controls .tb-sep { display: none; }
+  .book-controls .tb-btn:not(.book-step) {
+    width: clamp(32px, (100vw - 148px) / 5, 44px);
+    height: 44px;
+  }
   .stage { padding: 6vh 0 15vh; }
+}
+@media (max-width: 479px) {
+  /* El estado sigue disponible para tecnologías de asistencia. */
+  .book-controls .page-ind {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 640px) and (min-height: 480px) {
+  .stage {
+    --head-room: calc(114px + env(safe-area-inset-top, 0px));
+    --foot-room: calc(151px + env(safe-area-inset-bottom, 0px));
+    --available: max(140px, 100dvh - var(--head-room) - var(--foot-room));
+    --bw: calc(min(188vw, var(--available) * 17 / 11) * var(--zoom, 1));
+    --bh: calc(var(--bw) * 11 / 17);
+    padding-block: var(--head-room) var(--foot-room);
+  }
+  .cached-reader .stage {
+    --head-room: calc(54px + env(safe-area-inset-top, 0px));
+    --foot-room: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* En tablet y PC el libro pasa a ocupar casi toda la pantalla */
@@ -1107,10 +1129,10 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .book-float, .book-shadow, .cover-front, .cover-front::after, .open-hint, .float-heart, .book-glow, .boot-heart {
+  .book-float, .book-shadow, .cover-front, .cover-front::after, .float-heart, .book-glow, .boot-heart {
     animation: none !important;
   }
-  .sheet { transition-duration: 0.35s; }
+  .scene-float { animation: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1888,8 +1910,7 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
 .link-banner button{display:block;padding:8px 18px;border-radius:20px;background:var(--pink-soft);color:#270e1e;font-weight:700;margin-top:10px}
 .app-root:not([data-tab=libro]) .account-notice-trigger{display:none}
 .hud-top .hud-title{max-width:calc(100vw - 110px);text-align:center}
-.open-hint{bottom:calc(94px + env(safe-area-inset-bottom))}
-@media(max-height:690px){.hud-top{gap:2px;top:calc(6px + env(safe-area-inset-top))}.hud-top .hud-title{font-size:22px}.open-hint{font-size:15px;bottom:calc(82px + env(safe-area-inset-bottom))}}
+@media(max-height:690px){.hud-top{gap:2px;top:calc(6px + env(safe-area-inset-top))}.hud-top .hud-title{font-size:22px}}
 .gm-root[data-world=cruzada] .gm-board{background:radial-gradient(circle,#ffffff50 1px,transparent 1.5px) 0 0/39px 39px,linear-gradient(135deg,#543778,#201947)}
 .gm-root[data-world=cruzada] .gm-tile{border-radius:50%;background:radial-gradient(circle,#9e82ff40,transparent 70%);border-color:transparent}
 .gm-root[data-world=cruzada] .gm-tile:is(:focus-visible,:active){outline:2px solid #ffe1a6;outline-offset:-3px}
@@ -2128,7 +2149,7 @@ input[type='range'] { accent-color: var(--pink); width: 90px; cursor: pointer; }
 @media(prefers-reduced-motion:reduce){.horizon{animation:none;transform:none}}
 @media(max-width:650px) and (orientation:portrait){
  .scene-float:has(.book.closed){scale:.87}
- .scene-float{transition:scale .55s ease}
+
 }
 @media(prefers-reduced-motion:reduce){.scene-float{transition:none}}
 @media(prefers-reduced-motion:no-preference){
