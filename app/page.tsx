@@ -1,11 +1,10 @@
 'use client'
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   EL LIBRO COMPLETO — TODO EN UN ARCHIVO (app/page.tsx)
+   NUESTRA HISTORIA — INTEGRACIÓN DEL LIBRO (app/page.tsx)
 
-   Este es el ÚNICO archivo donde vive todo lo que se ve:
-   el fondo espacial, el libro 3D, el volteo suave de páginas, los stickers,
-   los iconos y el editor de fotos/textos.
+   La navegación, el gesto y el render 3D están en app/book/.
+   Aquí se componen las páginas y se mantiene la integración con el editor.
 
    Mapa para editarlo (busca cada título con Ctrl+F):
 
@@ -22,10 +21,13 @@
    El SERVIDOR (donde se guardan datos y fotos) está en app/api/[...path]/route.ts.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { payout, rewardDay } from './rewards'
 import dynamic from 'next/dynamic'
+import { FlipStrips, CastShadow, PaperDetail } from './book/FlipStrips'
+import { usePageTurn } from './book/usePageTurn'
+import { rememberBook, readBook, forgetReadingCopy, GENERATION, warmReader, type ReadingCopy } from './book/readingCache'
 import type { GameId, ShopItem } from './games'
 import CATALOGO from '../public/catalogo-assets.json'
 
@@ -117,7 +119,7 @@ const LOCALES: Record<Lang, string> = {
 
 const ES = {
   'lang-title': 'Idioma',
-  'open-hint': 'Toca el libro para abrirlo',
+  'open-hint': 'Abrir libro',
   'days-pill': '{n} días juntos',
   'months-badge': '{n} meses juntos',
   'since': 'desde el {fecha}',
@@ -326,7 +328,7 @@ type Key = keyof typeof ES
 
 const EN: Record<Key, string> = {
   'lang-title': 'Language',
-  'open-hint': 'Touch the book to open it',
+  'open-hint': 'Open book',
   'days-pill': '{n} days together',
   'months-badge': '{n} months together',
   'since': 'since {fecha}',
@@ -527,7 +529,7 @@ const EN: Record<Key, string> = {
 
 const PT: Record<Key, string> = {
   'lang-title': 'Idioma',
-  'open-hint': 'Toque o livro para abri-lo',
+  'open-hint': 'Abrir livro',
   'days-pill': '{n} dias juntos',
   'months-badge': '{n} meses juntos',
   'since': 'desde {fecha}',
@@ -727,7 +729,7 @@ const PT: Record<Key, string> = {
 
 const FR: Record<Key, string> = {
   'lang-title': 'Langue',
-  'open-hint': 'Touche le livre pour l’ouvrir',
+  'open-hint': 'Ouvrir le livre',
   'days-pill': '{n} jours ensemble',
   'months-badge': '{n} mois ensemble',
   'since': 'depuis le {fecha}',
@@ -927,7 +929,7 @@ const FR: Record<Key, string> = {
 
 const IT: Record<Key, string> = {
   'lang-title': 'Lingua',
-  'open-hint': 'Tocca il libro per aprirlo',
+  'open-hint': 'Apri libro',
   'days-pill': '{n} giorni insieme',
   'months-badge': '{n} mesi insieme',
   'since': 'dal {fecha}',
@@ -1127,7 +1129,7 @@ const IT: Record<Key, string> = {
 
 const DE: Record<Key, string> = {
   'lang-title': 'Sprache',
-  'open-hint': 'Berühre das Buch, um es zu öffnen',
+  'open-hint': 'Buch öffnen',
   'days-pill': '{n} Tage zusammen',
   'months-badge': '{n} Monate zusammen',
   'since': 'seit dem {fecha}',
@@ -1923,161 +1925,7 @@ function StickerGrid({
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   5. VOLTEO SUAVE DE PÁGINAS (estilo PageFlip).
-   La hoja se divide en N franjas articuladas: cada franja rota un poco más
-   que la anterior, así el papel se dobla como papel real en vez de girar
-   rígido. Todo se calcula por requestAnimationFrame a 60 fps.
-
-   PARA EDITAR: N = número de franjas (más = curva más suave, más trabajo
-   para el móvil). BMAX = curvatura máxima en grados.
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-const N = 6 // franjas por hoja
-const BMAX = 46 // curvatura máxima en grados
-
-function FlipStrips({
-  dir,
-  flipMs,
-  front,
-  back,
-}: {
-  dir: 1 | -1
-  flipMs: number
-  front: ReactNode
-  back: ReactNode
-}) {
-  const hostRef = useRef<HTMLDivElement>(null)
-  const strips = useRef<(HTMLDivElement | null)[]>([])
-  const shades = useRef<(HTMLDivElement | null)[]>([])
-  /* Ventanas frontal/trasera de cada franja: Safari no cumple el
-     backface-visibility de estos recortes, así que la cara que no mira al
-     espectador se apaga a mano (ver «Anti-espejo en Safari/iPad» en el CSS) */
-  const frWins = useRef<(HTMLDivElement | null)[]>([])
-  const bkWins = useRef<(HTMLDivElement | null)[]>([])
-  const [w, setW] = useState(0)
-
-  function setSideVis(i: number, frontVisible: boolean) {
-    const fr = frWins.current[i]
-    const bk = bkWins.current[i]
-    if (fr) fr.style.visibility = frontVisible ? 'visible' : 'hidden'
-    if (bk) bk.style.visibility = frontVisible ? 'hidden' : 'visible'
-  }
-
-  // Medir el ancho real de la hoja antes del primer paint
-  useLayoutEffect(() => {
-    const el = hostRef.current
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    setW(Math.max(60, r.width))
-    // Estado inicial ANTES del primer paint: si la hoja arranca desde la
-    // izquierda (dir=-1, ya girada 180°) la ventana frontal debe empezar
-    // apagada, o Safari pintaría su contenido en espejo un instante
-    for (let i = 0; i < N; i++) setSideVis(i, dir === 1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    if (!w) return
-    let raf = 0
-    const t0 = performance.now()
-    const DUR = Math.max(240, flipMs - 80) // termina un pelito antes de desmontar
-    const sw = w / N
-    // El contenedor de las franjas es la propia hoja (.sheet): ahí se aplica
-    // el ángulo global A; las franjas solo añaden la curvatura local.
-    const sheetEl = hostRef.current?.parentElement ?? null
-    const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2)
-
-    function frame(now: number) {
-      const p = clamp((now - t0) / DUR, 0, 1)
-      const e = ease(p)
-      // Ángulo global de la hoja: 0 → -180 (adelante) o -180 → 0 (atrás)
-      const A = dir === 1 ? -180 * e : -180 * (1 - e)
-      if (sheetEl) sheetEl.style.transform = `rotateY(${A.toFixed(2)}deg) translateZ(0px)`
-      // Curvatura: nace rápido (la hoja «se levanta») y se disuelve al aterrizar
-      const bend = BMAX * Math.sin(Math.PI * Math.pow(p, 0.85))
-      const fold = Math.sin(Math.PI * p) // intensidad de la sombra del pliegue
-
-      let x = 0
-      let z = 0
-      for (let i = 0; i < N; i++) {
-        const u = Math.pow(i / (N - 1), 1.35)
-        const u2 = Math.pow((i + 1) / (N - 1), 1.35)
-        // Ángulo MUNDIAL deseado de la franja (el borde libre se adelanta;
-        // al llegar al plano se «apoya», clamp entre 0 y -180)
-        const worldTh = clamp(A - dir * bend * u, -180, 0)
-        // Al cruzar los 90° la franja muestra su otra cara: se cambia a mano
-        setSideVis(i, worldTh > -90)
-        // La franja vive DENTRO del contenedor (que ya rota A): su ángulo local
-        // es la diferencia. La cadena se encadena con ángulos locales.
-        const th = worldTh - A
-        const el = strips.current[i]
-        if (el) el.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${th.toFixed(2)}deg)`
-        const sh = shades.current[i]
-        if (sh) {
-          const a1 = 0.34 * fold * Math.pow(1 - u, 1.6)
-          const a2 = 0.34 * fold * Math.pow(1 - u2, 1.6)
-          sh.style.background = `linear-gradient(90deg, rgba(28,10,18,${a1.toFixed(3)}), rgba(28,10,18,${a2.toFixed(3)}))`
-        }
-        // Avanzar al origen de la siguiente franja (cadena articulada, marco local)
-        x += sw * Math.cos((th * Math.PI) / 180)
-        z -= sw * Math.sin((th * Math.PI) / 180)
-      }
-      if (p < 1) raf = requestAnimationFrame(frame)
-    }
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
-  }, [w, dir, flipMs])
-
-  const sw = w / N
-
-  return (
-    <div
-      ref={hostRef}
-      className="flip-strips"
-      style={{ ['--sw' as string]: `${sw.toFixed(2)}px` } as CSSProperties}
-      aria-hidden
-    >
-      {Array.from({ length: N }, (_, i) => (
-        <div
-          key={i}
-          ref={el => {
-            strips.current[i] = el
-          }}
-          className="strip"
-        >
-          <div
-            className="strip-win fr"
-            ref={el => {
-              frWins.current[i] = el
-            }}
-          >
-            <div className="strip-content" style={{ left: `${(-i * sw).toFixed(2)}px` }}>
-              {front}
-            </div>
-          </div>
-          <div
-            className="strip-win bk"
-            ref={el => {
-              bkWins.current[i] = el
-            }}
-          >
-            <div className="strip-content" style={{ left: `${(-(N - 1 - i) * sw).toFixed(2)}px` }}>
-              {back}
-            </div>
-          </div>
-          <div
-            ref={el => {
-              shades.current[i] = el
-            }}
-            className="strip-shade"
-          />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
+   5. VOLTEO SUAVE — app/book/usePageTurn.ts y app/book/FlipStrips.tsx
    6. EL LIBRO — portada, hojas, páginas y contraportada.
 
    PARA EDITAR:
@@ -2118,9 +1966,9 @@ interface BookProps {
   onPhotoPick: (pageNum: number) => void
   onOpenTextEditor: (id: number) => void
   onOpenPhoto: (url: string) => void
-  onCoverClick: () => void
-  onFlipPage: (dir: 1 | -1) => void
   singlePage: boolean
+  spSide: 'L' | 'R'
+  busy: boolean
 }
 
 /* ---------- Un elemento dentro de la página (texto/foto/sticker/fecha) ---------- */
@@ -2167,7 +2015,7 @@ function EntryView({
     }
     ev.stopPropagation()
     onSelect(e.id)
-    const face = ref.current?.parentElement
+    const face = ref.current?.closest('.face')
     if (!face) return
     const rect = face.getBoundingClientRect()
     drag.current = { sx: ev.clientX, sy: ev.clientY, ox: e.x, oy: e.y, moved: false, w: rect.width, h: rect.height }
@@ -2303,7 +2151,6 @@ function PageFace(props: {
   onPhotoPick: (pageNum: number) => void
   onOpenTextEditor: (id: number) => void
   onOpenPhoto: (url: string) => void
-  onTapPage: (side: 'front' | 'back') => void
 }) {
   const { pageNum, side, pageEntries, editMode, interactive } = props
   /* Marco decorativo de la página completa (type 'pagemarco'): se dibuja por
@@ -2311,40 +2158,34 @@ function PageFace(props: {
   const pmEntry = pageEntries.find(x => x.type === 'pagemarco')
   const visibles = pageEntries.filter(x => x.type !== 'pagemarco')
   const pmId = pmEntry ? Number(pmEntry.content) : 0
-  /* Toque en zona vacía de la página (fuera del modo edición) = pasar página,
-     como en un libro de verdad: lado derecho avanza, lado izquierdo retrocede.
-     No se dispara si el toque cayó sobre un elemento (texto/foto/sticker). */
-  function pageTap(ev: React.PointerEvent) {
-    if (editMode || !interactive || !props.onTapPage) return
-    const el = ev.target as HTMLElement | null
-    if (el && el.closest && el.closest('.entry, .add-wrap')) return
-    if (ev.button !== 0) return
-    props.onTapPage(side)
-  }
+  // El contenedor estable del libro es el único propietario del gesto.
   return (
     <div
       className={`face ${side}`}
       /* Las caras que no miran al espectador (espalda de hojas apiladas)
          no reciben clics: sin esto, Chrome deja "tocar" botones invisibles
          proyectados sobre la página visible */
+      inert={!interactive}
+      aria-hidden={!interactive}
       style={interactive ? undefined : { pointerEvents: 'none' }}
-      onPointerUp={pageTap}
     >
-      {visibles.map(e => (
-        <EntryView
-          key={e.id}
-          e={e}
-          editMode={editMode}
-          selected={props.selectedId === e.id}
-          onSelect={props.onSelect}
-          onPatchLocal={props.onPatchLocal}
-          onSaveEntry={props.onSaveEntry}
-          onOpenTextEditor={props.onOpenTextEditor}
-          onOpenPhoto={props.onOpenPhoto}
-        />
-      ))}
+      <div className="page-memories">
+        {visibles.map(e => (
+          <EntryView
+            key={e.id}
+            e={e}
+            editMode={editMode}
+            selected={props.selectedId === e.id}
+            onSelect={props.onSelect}
+            onPatchLocal={props.onPatchLocal}
+            onSaveEntry={props.onSaveEntry}
+            onOpenTextEditor={props.onOpenTextEditor}
+            onOpenPhoto={props.onOpenPhoto}
+          />
+        ))}
+      </div>
 
-      {pmId && (
+      {pmId > 0 && (
         <div className="page-marco-wrap" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -2378,32 +2219,62 @@ function PageFace(props: {
         </div>
       )}
 
+      <PaperDetail />
       <span className="page-num">{pageNum + 1}</span>
-      <div className="under-shadow" aria-hidden />
+      <CastShadow />
     </div>
   )
+}
+
+/** Mismos controles y foco al abrir, cerrar o consultar una copia offline. */
+function BookNavigation({ f, count, single, side, busy, flipTo }: {
+  f: number; count: number; single: boolean; side: 'L' | 'R'
+  busy: boolean; flipTo: (dir: 1 | -1) => void
+}) {
+  const n = 2 * f - (side === 'L' ? 2 : 1)
+  const status = f === 0 ? t('page-ind-cover')
+    : single && n === 0 ? t('belongs')
+    : single && n <= 2 * count ? t('page-ind-sheet', { n, m: count * 2 })
+    : f > count ? t('page-ind-back') : t('page-ind-sheet', { n: f, m: count + 1 })
+  const prev = f > 0 && !busy
+  const next = f <= count && !busy
+  return (
+    <>
+      <button type="button" className="tb-btn book-step" aria-disabled={!prev}
+        aria-label={t('prev-page')} aria-keyshortcuts="ArrowLeft" title={t('t-prev')} onClick={() => { if (prev) flipTo(-1) }}>
+        <ChevronLeft />
+      </button>
+      <span className="page-ind" role="status" aria-live="polite" aria-atomic="true">{status}</span>
+      <button type="button" className={`tb-btn book-step ${f === 0 ? 'book-open' : ''}`} aria-disabled={!next}
+        aria-label={f === 0 ? t('open-hint') : t('next-page')} aria-keyshortcuts="ArrowRight"
+        title={f === 0 ? t('open-hint') : t('t-next')} onClick={() => { if (next) flipTo(1) }}>
+        {f === 0 && <span className="book-open-label">{t('open-hint')}</span>}
+        <ChevronRight />
+      </button>
+    </>
+  )
+}
+
+function sceneClass(single: boolean, side: 'L' | 'R', f: number) {
+  const pose = single ? (side === 'L' ? 'scene-sp-l' : 'scene-sp-r') : f === 0 ? 'scene-closed' : ''
+  return 'scene ' + pose
 }
 
 /* ---------- El libro ---------- */
 function Book(props: BookProps) {
   const { settings, entries, f, flipping, editMode, singlePage } = props
   const S = settings.totalSheets
-  /* Toque en la página (zona vacía): en modo página única SIEMPRE avanza
-     (la página siguiente vive en la otra mitad del pliego); en modo
-     pliego, cara frontal = avanzar y trasera = retroceder */
-  const tapPage = (side: 'front' | 'back') => {
-    if (flipping) return
-    props.onFlipPage(singlePage ? 1 : side === 'front' ? 1 : -1)
-  }
+  const byPage = useMemo(() => {
+    const pages = new Map<number, PageEntry[]>()
+    for (const e of entries) {
+      const list = pages.get(e.pageNum)
+      if (list) list.push(e)
+      else pages.set(e.pageNum, [e])
+    }
+    return pages
+  }, [entries])
   const sheets: number[] = []
   for (let k = 0; k <= S; k++) sheets.push(k) // k = 0 es la portada
-
-  // Respeto a usuarios con movimiento reducido: volteo simple sin doblar
-  const reduced = useRef(
-    typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ).current
 
   /* En iPhone/iPad (WebKit) el volteo flexible (franjas curvas) se ve mal:
      ahí usamos el volteo rígido, que sí va limpio y parejo. */
@@ -2413,25 +2284,16 @@ function Book(props: BookProps) {
         (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1))
   ).current
 
-  /* Sombras proyectadas por la hoja que vuela: la hoja de donde despega
-     (cast-src) y la hoja sobre la que aterriza (cast-dst). */
-  let castSrc: number | 'back' | null = null
-  let castDst: number | 'back' | null = null
-  if (flipping) {
-    const k = flipping.sheet
-    castSrc = flipping.dir === 1 ? (k + 1 <= S ? k + 1 : 'back') : k - 1 >= 0 ? k - 1 : null
-    castDst = flipping.dir === 1 ? (k - 1 >= 0 ? k - 1 : null) : k + 1 <= S ? k + 1 : 'back'
-  }
-
   function sheetTransform(k: number): string {
-    const isFlippingNow = flipping !== null && flipping.sheet === k
-    const rot = isFlippingNow ? (flipping!.dir === 1 ? -180 : 0) : k < f ? -180 : 0
+    const rot = k < f ? -180 : 0
     // Profundidad: las hojas sin voltear se apilan hacia atrás a la derecha;
     // las volteadas a la izquierda (el eje Z local se invierte al girar 180°,
     // por eso el signo positivo apila hacia el fondo en el mundo).
-    let t: number
-    if (k >= f) t = -(k - f) * TH
-    else t = (f - k - 1) * TH
+    // Reservar el plano z=0 a la hoja móvil. La pila receptora ya está
+    // a su profundidad final cuando el borde llega a 180° (o vuelve a 0°).
+    const receiving = flipping && (k - flipping.sheet) * flipping.dir < 0
+    const gap = receiving ? 1 : 0
+    const t = k >= f ? -(k - f + gap) * TH : (f - k - 1 + gap) * TH
     return `rotateY(${rot}deg) translateZ(${t.toFixed(2)}px)`
   }
 
@@ -2440,13 +2302,14 @@ function Book(props: BookProps) {
   const months = Math.max(1, Math.round(days / 30.44))
 
   return (
-    <div className={`book ${f === 0 ? 'closed' : ''}`}>
+    <div className={`book ${f === 0 ? 'closed' : ''} ${editMode ? 'editing-book' : 'reading-book'}`}>
       {/* Contraportada (se ve al pasar la última hoja) */}
       <div
-        className={`back-cover ${castSrc === 'back' ? 'cast-src' : ''} ${castDst === 'back' ? 'cast-dst' : ''}`}
+        className="back-cover"
+        aria-hidden={props.busy || f <= S || (singlePage && props.spSide !== 'R')}
         style={{ transform: `translateZ(${(-(S + 1) * TH - 0.6).toFixed(2)}px)` }}
       >
-        <div className="under-shadow" aria-hidden />
+        <CastShadow />
         <div className="bc-inner">
           <Heart className="bc-heart" />
           <span className="cursive">{settings.title}</span>
@@ -2457,30 +2320,27 @@ function Book(props: BookProps) {
         const isCover = k === 0
         const flippingNow = flipping !== null && flipping.sheet === k
         // Solo las hojas de contenido se doblan; la portada es rígida (tapa dura)
-        const bending = flippingNow && !isCover && !reduced && !iosLike
+        const bending = flippingNow && !isCover && !iosLike
+        const frontNum = 2 * (k - 1)
+        const right = k === f && (!singlePage || props.spSide === 'R')
+        const left = k === f - 1 && (!singlePage || props.spSide === 'L')
         const frontFace = (
-          <PageFace side="front" pageNum={2 * (k - 1)} interactive={k === f} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1))} onTapPage={tapPage} {...props} />
+          <PageFace {...props} side="front" pageNum={frontNum} interactive={right && !props.busy}
+            pageEntries={byPage.get(frontNum) ?? []} />
         )
         const backFace = (
-          <PageFace side="back" pageNum={2 * (k - 1) + 1} interactive={k === f - 1} pageEntries={entries.filter(e => e.pageNum === 2 * (k - 1) + 1)} onTapPage={tapPage} {...props} />
+          <PageFace {...props} side="back" pageNum={frontNum + 1} interactive={left && !props.busy}
+            pageEntries={byPage.get(frontNum + 1) ?? []} />
         )
         return (
-          <div
-            key={k}
-            className={`sheet ${isCover ? 'sheet-cover' : ''} ${
-              flippingNow ? (bending ? 'bending' : `flipping ${flipping!.dir === 1 ? 'fwd' : 'bwd'}`) : ''
-            } ${k < f ? 'sheet-flipped' : ''} ${castSrc === k ? 'cast-src' : ''} ${castDst === k ? 'cast-dst' : ''}`}
-            style={{
-              // Mientras dobla, el transform lo maneja el rAF; partimos de la pose inicial
-              transform: bending && flipping ? `rotateY(${flipping.dir === 1 ? 0 : -180}deg) translateZ(0px)` : sheetTransform(k),
-            }}
+          <div key={k} data-sheet={k}
+            className={`sheet ${isCover ? 'sheet-cover' : ''} ${flippingNow ? (bending ? 'bending' : 'flipping') : ''}
+              ${k < f ? 'sheet-flipped' : ''} ${k < f - 2 || k > f + 1 ? 'distant-sheet' : ''}`}
+            style={{ '--rest-pose': sheetTransform(k) } as CSSProperties}
           >
             {isCover ? (
               <>
-                <div
-                  className="face front cover-front"
-                  onClick={f === 0 && !flipping ? props.onCoverClick : undefined}
-                >
+                <div className="face front cover-front" inert={!right || props.busy}>
                   <div className="cover-inner">
                     <Heart className="cover-heart" />
                     <h2 className="cover-title cursive">{settings.title}</h2>
@@ -2492,7 +2352,8 @@ function Book(props: BookProps) {
                   </div>
                   <div className="fold-shade" aria-hidden />
                 </div>
-                <div className="face back cover-back">
+                <div className="face back cover-back" inert={!left || props.busy}>
+                  <CastShadow />
                   <div className="inside-cover">
                     <span className="ic-label">{t('belongs')}</span>
                     <span className="ic-names cursive">
@@ -2508,7 +2369,7 @@ function Book(props: BookProps) {
                 {frontFace}
                 {backFace}
                 {bending && flipping && (
-                  <FlipStrips dir={flipping.dir} flipMs={flipDuration()} front={frontFace} back={backFace} />
+                  <FlipStrips front={frontFace} back={backFace} />
                 )}
               </>
             )}
@@ -2908,18 +2769,8 @@ export default function Home() {
   const [entries, setEntries] = useState<PageEntry[]>([])
   const [error, setError] = useState(false)
   const [bootKey, setBootKey] = useState(0)
-  const [f, setF] = useState(0)
-  const [flipping, setFlipping] = useState<FlipState>(null)
-  /* Modo PÁGINA ÚNICA (móvil vertical, ≤640px): en vez del pliego abierto
-     (2 páginas juntas, que en el teléfono se veía chiquito), una sola
-     página llena la pantalla. El libro 3D es el mismo, solo que se
-     desplaza para mostrar la mitad derecha o izquierda según la página.
-     spSide = mitad visible ('R' derecha / 'L' izquierda); panning marca
-     los pasos que solo desplazan la vista (sin voltear hoja). */
+  const [reading, setReading] = useState<ReadingCopy | null>(null)
   const [singlePage, setSinglePage] = useState(false)
-  const [spSide, setSpSide] = useState<'L' | 'R'>('R')
-  const [panning, setPanning] = useState(false)
-  const panTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [editMode, setEditMode] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [openAddFor, setOpenAddFor] = useState<{ pageNum: number; x: number; y: number } | null>(null)
@@ -2975,11 +2826,6 @@ export default function Home() {
     }
   }, [])
 
-  useEffect(() => {
-    return () => {
-      if (panTimer.current) clearTimeout(panTimer.current)
-    }
-  }, [])
   const [linkCode, setLinkCode] = useState('')
   const [linkMsg, setLinkMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -3096,6 +2942,7 @@ export default function Home() {
          por el cuerpo {needAuth:true} del servidor */
       const j = await r.clone().json().catch(() => null)
       if (j && j.needAuth) {
+        forgetReadingCopy()
         setNeedAuth(true)
         return r
       }
@@ -3187,91 +3034,42 @@ export default function Home() {
     entriesRef.current = fn(entriesRef.current)
     setEntries(entriesRef.current)
   }
-  const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingPage = useRef<number | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const hexRef = useRef<HTMLInputElement>(null)
 
-  const S = settings?.totalSheets ?? 3
-
-  /* ---- Paso de páginas ---- */
-  const flipTo = useCallback(
-    (dir: 1 | -1) => {
-      if (flipping) return
-      if (dir === 1 && f > S) return
-      if (dir === -1 && f === 0) return
-      /* Al pasar de página, el menú «+» y el panel del elemento seleccionado
-         se cierran: antes quedaban flotando sobre la página nueva y podían
-         confundir (agregaban o editaban en la página anterior) */
-      setOpenAddFor(null)
-      setSelectedId(null)
-
-      /* --- Modo página única (móvil): la vista alterna entre la mitad
-         derecha e izquierda del pliego. Pasos alternos voltean la hoja
-         (la mitad se agotó) y solo desplazan la cámara (la siguiente
-         página ya está en la otra mitad, como un libro de verdad). --- */
-      if (singlePage) {
-        if (dir === 1) {
-          if (f === 0) {
-            /* Abrir la portada: la página 0 queda a la derecha */
-            setFlipping({ sheet: 0, dir: 1 })
-            setF(1)
-          } else if (spSide === 'R') {
-            if (f > S) return
-            /* La mitad derecha se agotó: voltear la hoja y mirar a la izquierda */
-            setFlipping({ sheet: f, dir: 1 })
-            setF(v => v + 1)
-            setSpSide('L')
-          } else {
-            /* Solo desplazar a la página derecha (mismo pliego, sin voltear) */
-            setSpSide('R')
-            setPanning(true)
-            if (panTimer.current) clearTimeout(panTimer.current)
-            panTimer.current = setTimeout(() => setPanning(false), 900)
-          }
-        } else {
-          if (spSide === 'L') {
-            if (f === 1) {
-              /* Cerrar el libro */
-              setFlipping({ sheet: 0, dir: -1 })
-              setF(0)
-            } else {
-              setFlipping({ sheet: f - 1, dir: -1 })
-              setF(v => v - 1)
-              setSpSide('R')
-            }
-          } else {
-            setSpSide('L')
-            setPanning(true)
-            if (panTimer.current) clearTimeout(panTimer.current)
-            panTimer.current = setTimeout(() => setPanning(false), 900)
-          }
-        }
-        if (flipTimer.current) clearTimeout(flipTimer.current)
-        flipTimer.current = setTimeout(() => setFlipping(null), flipDuration())
-        return
-      }
-
-      setFlipping({ sheet: dir === 1 ? f : f - 1, dir })
-      setF(v => v + dir)
-      if (flipTimer.current) clearTimeout(flipTimer.current)
-      flipTimer.current = setTimeout(() => setFlipping(null), flipDuration())
-    },
-    [f, flipping, S, singlePage, spSide]
-  )
+  const S = (reading?.settings ?? settings)?.totalSheets ?? 3
+  const { f, spSide, flipping, busy, flipTo, stageProps, metrics } = usePageTurn({
+    count: S, single: singlePage, zoom, edit: !reading && editMode,
+    identity: reading ? 'copy' : me ? JSON.stringify([me.username, me.bookId]) : 'local',
+    enabled: !!reading || (!!settings && tab === 'libro' && !needAuth && !error &&
+      !lightbox && !settingsOpen && !textEdit && !pwdAsk && !regAsk &&
+      stickerFor === null && !marcoFor && !adEspera),
+    duration: flipDuration,
+    onStart: () => { setOpenAddFor(null); setSelectedId(null) },
+  })
 
   useEffect(() => {
-    return () => {
-      if (flipTimer.current) clearTimeout(flipTimer.current)
+    if (!('serviceWorker' in navigator)) return
+    warmReader()
+    navigator.serviceWorker.addEventListener('controllerchange', warmReader)
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', warmReader)
+  }, [])
+  useEffect(() => {
+    if (!reading) return
+    const retry = () => window.location.reload()
+    const invalidate = (event: StorageEvent) => {
+      if (event.key === GENERATION || event.key === null) retry()
     }
-  }, [])
-
-  /* Sincroniza la duración CSS del volteo con la de JS (si abres la app con
-     ?flipms=2500, la transición, las sombras y el cambio de caras duran
-     exactamente lo mismo que la animación de las franjas) */
-  useEffect(() => {
-    document.documentElement.style.setProperty('--flip-dur', `${flipDuration()}ms`)
-  }, [])
+    const expire = window.setTimeout(retry, Math.max(0, reading.expires - Date.now()))
+    window.addEventListener('online', retry)
+    window.addEventListener('storage', invalidate)
+    return () => {
+      window.clearTimeout(expire)
+      window.removeEventListener('online', retry)
+      window.removeEventListener('storage', invalidate)
+    }
+  }, [reading])
 
   /* ── Modo invitado: abre el libro guardado en este dispositivo ──
      Si nunca hubo un libro propio aquí, se muestra el libro de MUESTRA
@@ -3392,8 +3190,12 @@ export default function Home() {
         window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : ''))
       }
     } catch {}
+    const offlineError = new Error('state-offline')
     fetch(`/api/state?day=${localDay()}`,{signal:controller.signal})
+      .catch(() => { throw offlineError })
       .then(async r => {
+        if (controller.signal.aborted) return
+        if (r.status === 401 || r.status === 403) forgetReadingCopy()
         if (r.status === 401) {
           /* Sin cuenta: el libro abre igual en MODO INVITADO (se guarda en
              este dispositivo). Si antes hubo sesión (venció), se pide entrar. */
@@ -3407,6 +3209,8 @@ export default function Home() {
         if (!r.ok) throw Error('state')
         const d = await r.json()
         if (!d.settings || !Array.isArray(d.entries) || !d.me) throw Error('state')
+        if (controller.signal.aborted) return
+        rememberBook(d.settings, d.entries)
         hadMe.current = Boolean(d.me)
         setGuest(false)
         setOffline(false)
@@ -3435,8 +3239,15 @@ export default function Home() {
            (el navegador puede pedirla sin que nadie pulse nada) */
         void enableWebPush()
       })
-      .catch(() => {
+      .catch(reason => {
         if (controller.signal.aborted) return
+        // Solo un fallo de transporte permite lectura local. Un 401/403,
+        // JSON inválido o un error HTTP jamás otorga acceso a la copia.
+        const saved = reason === offlineError ? readBook() : null
+        if (saved) {
+          setReading(saved)
+          return
+        }
         /* Sin internet: si antes hubo sesión, pantalla de entrar; si no,
            el invitado sigue mirando su libro guardado en el dispositivo. */
         if (hadMe.current) {
@@ -3451,18 +3262,20 @@ export default function Home() {
   /* ---- Teclado ---- */
   useEffect(() => {
     function onKey(ev: KeyboardEvent) {
-      const tag = (document.activeElement?.tagName ?? '').toLowerCase()
-      if (tag === 'input' || tag === 'textarea') return
+      if (ev.defaultPrevented || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) return
+      if (document.activeElement?.closest('input,textarea,select,[contenteditable],dialog,[role="dialog"]')) return
       if (textEdit || stickerFor !== null || settingsOpen || lightbox) return
-      if (tab !== 'libro') return
-      if (ev.key === 'ArrowRight') flipTo(1)
-      if (ev.key === 'ArrowLeft') flipTo(-1)
+      if (!reading && tab !== 'libro') return
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+        ev.preventDefault()
+        if (!ev.repeat) flipTo(ev.key === 'ArrowRight' ? 1 : -1)
+      }
       if (ev.key === '+' || ev.key === '=') setZoomClamped(zoom + 0.1)
       if (ev.key === '-' || ev.key === '_') setZoomClamped(zoom - 0.1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [tab, flipTo, textEdit, stickerFor, settingsOpen, lightbox, zoom])
+  }, [tab, flipTo, textEdit, stickerFor, settingsOpen, lightbox, zoom, reading])
 
   /* ---- Cerrar menú «+» al hacer clic afuera ---- */
   useEffect(() => {
@@ -4283,6 +4096,7 @@ export default function Home() {
         setLinkCode('')
         showToast(t('acct-link-ok'))
         setSettingsOpen(false)
+        forgetReadingCopy()
         setBootKey(k => k + 1) // recarga el libro ya unido
       } else {
         setLinkMsg({ ok: false, text: t('acct-link-err') })
@@ -4309,6 +4123,7 @@ export default function Home() {
       if (!(await fetch('/api/auth/logout', { method: 'POST' })).ok) throw Error('logout')
     } catch { return showToast(t('err-connection')) }
     try { localStorage.removeItem('libro-clave') } catch {}
+    forgetReadingCopy()
     setMe(null)
     setSettings(null)
     setEntries([])
@@ -4330,6 +4145,40 @@ export default function Home() {
       })),
     []
   )
+
+  const navigation = <BookNavigation f={f} count={S} single={singlePage}
+    side={spSide} busy={busy} flipTo={flipTo} />
+
+  // Vista aislada. Una copia nunca alimenta entriesRef ni el editor.
+  if (reading) {
+    const ignore = () => {}
+    const label = { es: 'Sin conexión · Solo lectura', en: 'Offline · Read only',
+      pt: 'Sem conexão · Somente leitura', fr: 'Hors ligne · Lecture seule',
+      it: 'Offline · Sola lettura', de: 'Offline · Nur lesen' }[lang]
+    return (
+      <div className="app-root cached-reader" data-tab="libro" data-sky={reading.settings.bgStyle} data-pal={reading.settings.palette}>
+        <header className="hud hud-top"><span>{label}</span></header>
+        <main className={`stage ${busy ? 'turning' : ''}`} aria-busy={busy} {...stageProps}>
+          {metrics && <output className="turn-meter">{metrics}</output>}
+          <div className="scene-float">
+            <div className={sceneClass(singlePage, spSide, f)}>
+              <div className="book-float">
+                <Book settings={reading.settings} entries={reading.entries} f={f} flipping={flipping}
+                  busy={busy} spSide={spSide} singlePage={singlePage} editMode={false}
+                  selectedId={null} openAddFor={null} onOpenAdd={ignore} onSelect={ignore}
+                  onPatchLocal={ignore} onSaveEntry={ignore} onAddEntry={ignore}
+                  onPhotoPick={ignore} onOpenTextEditor={ignore} onOpenPhoto={ignore} />
+              </div>
+            </div>
+          </div>
+        </main>
+        <footer className="hud hud-bottom book-controls">
+          {navigation}
+          <button className="btn-ghost" onClick={() => window.location.reload()}>{t('retry')}</button>
+        </footer>
+      </div>
+    )
+  }
 
   if (needAuth) {
     return <AuthScreen onDone={() => setBootKey(k => k + 1)} />
@@ -4371,7 +4220,7 @@ export default function Home() {
   const sky=(settingsOpen&&settingsDraft?settingsDraft.bgStyle:settings.bgStyle)||'estrellas'
   return (
     <div className="app-root" data-sky={sky} data-tab={tab} data-pal={settings.palette || 'rosa'}>
-      {tab !== 'juegos' && <SpaceBackground sky={sky}/>}
+      {tab !== 'juegos' && !offline && <SpaceBackground sky={sky}/>}
       {/* Botón del idioma (globo): visible siempre, también con el libro cerrado */}
       <div className="lang-wrap">
         <button className="lang-btn" onClick={() => setLangOpen(v => !v)} title={t('lang-title')} aria-label={t('lang-title')}>
@@ -4446,13 +4295,14 @@ export default function Home() {
       )}
 
       {tab === 'libro' ? (
-        <main className="stage">
+        <main className={`stage ${busy ? 'turning' : ''}`} aria-busy={busy} {...stageProps}>
+          {metrics && <output className="turn-meter">{metrics}</output>}
         {/* Envoltura del vaivén: la animación vive FUERA del mundo 3D.
           En el iPad (Safari) una animación de transform sobre la cadena
           preserve-3d aplasta el orden de profundidad y las letras de las
           páginas escondidas se "saltan" encima de la página visible. */}
         <div className="scene-float">
-        <div className={`scene ${singlePage ? (spSide === 'L' ? 'scene-sp-l' : 'scene-sp-r') : f === 0 ? 'scene-closed' : ''} ${panning ? 'scene-pan' : ''}`}>
+        <div className={sceneClass(singlePage, spSide, f)}>
           <div className="book-glow" aria-hidden />
           <div className="book-float">
             <Book
@@ -4471,26 +4321,26 @@ export default function Home() {
               onPhotoPick={onPhotoPick}
               onOpenTextEditor={openTextEditor}
               onOpenPhoto={setLightbox}
-              onCoverClick={() => flipTo(1)}
-              onFlipPage={flipTo}
+              busy={busy}
+              spSide={spSide}
               singlePage={singlePage}
             />
           </div>
           <div className="book-shadow" aria-hidden />
         </div>
         </div>
-      {tab === 'libro' && f > 0 && (
+      {!singlePage && f > 0 && (
         <>
           <button
-            className={`flip-zone left ${f === 0 || flipping ? 'off' : ''}`}
-              onClick={() => flipTo(-1)}
+            className={`flip-zone left ${f === 0 || busy ? 'off' : ''}`}
+              onClick={ev => { if (ev.detail === 0 || editMode) flipTo(-1) }}
               aria-label={t('prev-page')}
             >
               <ChevronLeft />
             </button>
             <button
-              className={`flip-zone right ${f > S || flipping ? 'off' : ''}`}
-              onClick={() => flipTo(1)}
+              className={`flip-zone right ${f > S || busy ? 'off' : ''}`}
+              onClick={ev => { if (ev.detail === 0 || editMode) flipTo(1) }}
               aria-label={t('next-page')}
             >
               <ChevronRight />
@@ -4654,40 +4504,33 @@ export default function Home() {
         </nav>
       )}
 
-      {tab === 'libro' && f === 0 && !flipping && <div className="open-hint cursive">{t('open-hint')}</div>
-      }
-
-      {tab === 'libro' && f > 0 && (
-        <footer className="hud hud-bottom">
-          <button className="tb-btn" disabled={f === 0 || !!flipping} onClick={() => flipTo(-1)} title={t('t-prev')}>
-            <ChevronLeft />
-          </button>
-          <span className="page-ind">{f === 0 ? t('page-ind-cover') : f === S + 1 ? t('page-ind-back') : t('page-ind-sheet', { n: f, m: S + 1 })}</span>
-          <button className="tb-btn" disabled={f > S || !!flipping} onClick={() => flipTo(1)} title={t('t-next')}>
-            <ChevronRight />
-          </button>
-          <span className="tb-sep" />
-          <button className="tb-btn" onClick={() => setZoomClamped(zoom - 0.1)} title={t('zoom-out-t')}>
-            <ZoomOut />
-          </button>
-          <span className="zoom-val">{Math.round(zoom * 100)}%</span>
-          <button className="tb-btn" onClick={() => setZoomClamped(zoom + 0.1)} title={t('zoom-in-t')}>
-            <ZoomIn />
-          </button>
-          <span className="tb-sep" />
-          <button
-            className={`tb-btn ${editMode ? 'active' : ''}`}
-            onClick={() => guardAndDo('edit')}
-            title={t('edit-mode-t')}
-          >
-            <Pencil />
-          </button>
-          <button className="tb-btn" onClick={() => guardAndDo('sheet')} title={t('new-sheet-t')}>
-            <Plus />
-          </button>
-          <button className="tb-btn" onClick={() => guardAndDo('settings')} title={t('settings-t')}>
-            <Gear />
-          </button>
+      {tab === 'libro' && (
+        <footer className="hud hud-bottom book-controls">
+          {navigation}
+          {f > 0 && <>
+            <span className="tb-sep" />
+            <button className="tb-btn" onClick={() => setZoomClamped(zoom - 0.1)} title={t('zoom-out-t')}>
+              <ZoomOut />
+            </button>
+            <span className="zoom-val">{Math.round(zoom * 100)}%</span>
+            <button className="tb-btn" onClick={() => setZoomClamped(zoom + 0.1)} title={t('zoom-in-t')}>
+              <ZoomIn />
+            </button>
+            <span className="tb-sep" />
+            <button
+              className={`tb-btn ${editMode ? 'active' : ''}`}
+              onClick={() => guardAndDo('edit')}
+              title={t('edit-mode-t')}
+            >
+              <Pencil />
+            </button>
+            <button className="tb-btn" onClick={() => guardAndDo('sheet')} title={t('new-sheet-t')}>
+              <Plus />
+            </button>
+            <button className="tb-btn" onClick={() => guardAndDo('settings')} title={t('settings-t')}>
+              <Gear />
+            </button>
+          </>}
         </footer>
       )}
 
